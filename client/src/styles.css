@@ -1,0 +1,33 @@
+* { box-sizing: border-box; font-family: system-ui, sans-serif; }
+body { margin: 0; background: #f4f5f7; }
+
+.app { max-width: 720px; margin: 0 auto; padding: 1rem; }
+
+nav {
+  display: flex; gap: 1rem; align-items: center;
+  padding: 1rem; background: white; border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 1rem;
+}
+nav a { text-decoration: none; color: #333; font-weight: 500; }
+nav button {
+  margin-left: auto; padding: .5rem 1rem; border: none;
+  background: #e11d48; color: white; border-radius: 8px; cursor: pointer;
+}
+
+.card {
+  background: white; padding: 1.5rem; border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  display: flex; flex-direction: column; gap: .75rem; max-width: 400px; margin: 2rem auto;
+}
+.card h2 { margin: 0 0 .5rem; }
+.card input {
+  padding: .75rem; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem;
+}
+.card button {
+  padding: .75rem; border: none; background: #2563eb; color: white;
+  border-radius: 8px; font-size: 1rem; cursor: pointer;
+}
+.card button:hover { background: #1d4ed8; }
+.card p { margin: 0; font-size: .9rem; color: #555; }
+.card a { color: #2563eb; }
+.error { color: #e11d48; font-size: .9rem; }
