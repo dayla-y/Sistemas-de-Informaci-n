@@ -29,8 +29,20 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  const updateProfile = async (name) => {
+    const { user } = await api.updateProfile({ name });
+    setUser(user);
+  };
+
+  const changePassword = async (currentPassword, newPassword) => {
+    await api.changePassword({ currentPassword, newPassword });
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{
+      user, loading, login, register, logout,
+      updateProfile, changePassword,   // 👈
+    }}>
       {children}
     </AuthContext.Provider>
   );

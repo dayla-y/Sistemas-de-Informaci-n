@@ -6,7 +6,7 @@ const COOKIE_OPTIONS = {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict',
-    maxAge: 1000 * 60 * 60 * 2 // 2 horas
+    maxAge: 1000 * 60 * 60 * 2
 };
 
 // POST /users/register
@@ -93,6 +93,53 @@ export const getMe = async (req, res) => {
         if (!user) return res.status(404).json({ message: 'Usuario no encontrado' });
         return res.json({ user });
     } catch (err) {
+        return res.status(500).json({ message: 'Error en el servidor' });
+    }
+};
+
+// PUT /users/me  (protegida) — actualizar nombre
+export const updateProfile = async (req, res) => {
+    try {
+        const { name } = req.body;
+        if (!name || !name.trim()) {
+            return res.status(400).json({ message: 'El nombre es obligatorio' });
+        }
+
+        const updated = await UserModel.updateName(req.user.id, name.trim());
+        const user = await UserModel.findById(req.user.id);
+        return res.json({ message: 'Perfil actualizado', user });
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({ message: 'Error en el servidor' });
+    }
+};
+
+// PUT /users/me/password  (protegida) — cambiar contraseña
+export const changePassword = async (req, res) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+
+        if (!currentPassword || !newPassword) {
+            return res.status(400).json({ message: 'Todos los campos son obligatorios' });
+        }
+        if (newPassword.length < 6) {
+            return res.status(400).json({ message: 'La nueva contraseña debe tener al menos 6 caracteres' });
+        }
+
+        const user = await UserModel.findByEmail(req.user.email);
+        if (!user) return res.status(404).json({ message: 'Usuario no encontrado' });
+
+        const match = await bcrypt.compare(currentPassword, user.password);
+        if (!match) {
+            return res.status(401).json({ message: 'Contraseña actual incorrecta' });
+        }
+
+        const hashed = await bcrypt.hash(newPassword, 10);
+        await UserModel.updatePassword(user.id, hashed);
+
+        return res.json({ message: 'Contraseña actualizada' });
+    } catch (err) {
+        console.error(err);
         return res.status(500).json({ message: 'Error en el servidor' });
     }
 };

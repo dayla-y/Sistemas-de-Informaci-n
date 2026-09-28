@@ -31,3 +31,17 @@ nav button {
 .card p { margin: 0; font-size: .9rem; color: #555; }
 .card a { color: #2563eb; }
 .error { color: #e11d48; font-size: .9rem; }
+
+.subform {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #eee;
+  text-align: left;
+}
+.subform label { font-weight: 600; font-size: .9rem; }
+.subform button { background: #059669; }
+.subform button:hover { background: #047857; }
+.ok { color: #059669; font-size: .9rem; }
