@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { UserModel } from '../models/user.js';
+import { pool } from '../config/db.js';
 
 const COOKIE_OPTIONS = {
     httpOnly: true,
@@ -29,11 +30,10 @@ export const register = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 10);
         const user = await UserModel.create({ name, email, password: hashedPassword });
 
-        // Genera token y lo pone en cookie
         const token = jwt.sign(
-            { id: user.id, email: user.email },
-            process.env.JWT_SECRET,
-            { expiresIn: '2h' }
+        { id: user.id, email: user.email, role: user.role || 'usuario_normal' },
+        process.env.JWT_SECRET,
+        { expiresIn: '2h' }
         );
 
         res.cookie('token', token, COOKIE_OPTIONS);
@@ -64,15 +64,16 @@ export const login = async (req, res) => {
         }
 
         const token = jwt.sign(
-            { id: user.id, email: user.email },
-            process.env.JWT_SECRET,
-            { expiresIn: '2h' }
+        { id: user.id, email: user.email, role: user.role },
+        process.env.JWT_SECRET,
+        { expiresIn: '2h' }
         );
 
         res.cookie('token', token, COOKIE_OPTIONS);
+
         return res.json({
-            message: 'Login exitoso',
-            user: { id: user.id, name: user.name, email: user.email }
+        message: 'Login exitoso',
+        user: { id: user.id, name: user.name, email: user.email, role: user.role },
         });
     } catch (err) {
         console.error(err);
@@ -142,4 +143,45 @@ export const changePassword = async (req, res) => {
         console.error(err);
         return res.status(500).json({ message: 'Error en el servidor' });
     }
+};
+
+export const listUsers = async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      'SELECT id, name, email, role FROM users ORDER BY id'
+    );
+    return res.json({ users: rows });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ message: 'Error en el servidor' });
+  }
+};
+
+export const updateUserRole = async (req, res) => {
+  try {
+    const { role } = req.body;
+    const valid = ['admin', 'enfermeria', 'cuidador', 'usuario_normal'];
+    if (!valid.includes(role)) {
+      return res.status(400).json({ message: 'Rol inválido' });
+    }
+
+    // Evita que un admin se quite a sí mismo el rol admin por accidente
+    if (Number(req.params.id) === req.user.id && role !== 'admin') {
+      return res.status(400).json({
+        message: 'No puedes cambiar tu propio rol de administrador',
+      });
+    }
+
+    const [result] = await pool.query(
+      'UPDATE users SET role = ? WHERE id = ?',
+      [role, req.params.id]
+    );
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: 'Usuario no encontrado' });
+    }
+    return res.json({ message: 'Rol actualizado' });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ message: 'Error en el servidor' });
+  }
 };

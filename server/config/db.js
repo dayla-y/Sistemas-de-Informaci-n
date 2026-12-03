@@ -14,7 +14,9 @@ export const dbConfig = {
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
-  connectTimeout: 30000
+  connectTimeout: 30000,
+  timezone: '-06:00',
+  dateStrings: true
 };
 
 export const pool = mysql.createPool(dbConfig);

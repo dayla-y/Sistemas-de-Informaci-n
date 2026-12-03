@@ -1,12 +1,12 @@
 import { pool } from '../config/db.js'
 
 export const UserModel = {
-    async create({ name, email, password }) {
+    async create({ name, email, password, role = 'usuario_normal' }) {
         const [result] = await pool.query(
-            'INSERT INTO users (name, email, password) VALUES (?, ?, ?)',
-            [name, email, password]
+            'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)',
+            [name, email, password, role]
         );
-        return { id: result.insertId, name, email };
+        return { id: result.insertId, name, email, role };
     },
 
     async findByEmail(email) {
@@ -19,7 +19,7 @@ export const UserModel = {
 
     async findById(id) {
         const [rows] = await pool.query(
-            'SELECT id, name, email FROM users WHERE id = ? LIMIT 1',
+            'SELECT id, name, email, role FROM users WHERE id = ? LIMIT 1',
             [id]
         );
         return rows[0] || null;

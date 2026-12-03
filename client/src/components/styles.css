@@ -1,0 +1,19 @@
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: .75rem;
+  margin: .5rem 0 1rem;
+}
+.summary-grid > div {
+  background: #fafafc;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: .6rem .75rem;
+  display: flex;
+  flex-direction: column;
+}
+.summary-grid small { color: #777; font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; }
+.summary-grid strong { font-size: 1.1rem; color: #222; }
+.text-danger { color: #b91c1c !important; }
+.text-ok     { color: #047857 !important; }
+.row-unpaid  { background: #fff7f7; }

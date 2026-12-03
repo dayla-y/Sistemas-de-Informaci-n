@@ -1,0 +1,84 @@
+/* Tablas admin */
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .9rem;
+  margin-top: .5rem;
+}
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  padding: .55rem .5rem;
+  border-bottom: 1px solid #eee;
+  vertical-align: top;
+}
+.admin-table th {
+  background: #f8f8fb;
+  font-weight: 600;
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  color: #666;
+}
+.admin-table select {
+  padding: .35rem .5rem;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: .85rem;
+}
+
+/* Toolbar de filtros */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: .5rem 0 1rem;
+  font-size: .9rem;
+}
+.toolbar select {
+  padding: .35rem .5rem;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+}
+
+/* Badges de estado */
+.badge {
+  display: inline-block;
+  padding: .15rem .5rem;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 600;
+  background: #eee;
+  color: #444;
+}
+.badge-pendiente { background: #fef3c7; color: #92400e; }
+.badge-aprobada  { background: #d1fae5; color: #065f46; }
+.badge-rechazada { background: #fee2e2; color: #991b1b; }
+
+.actions { display: flex; gap: .4rem; }
+.btn-ok,
+.btn-danger {
+  padding: .35rem .7rem;
+  border: none;
+  border-radius: 6px;
+  font-size: .8rem;
+  cursor: pointer;
+  color: white;
+}
+.btn-ok      { background: #059669; }
+.btn-ok:hover { background: #047857; }
+.btn-danger  { background: #e11d48; }
+.btn-danger:hover { background: #be123c; }
+.btn-ok:disabled,
+.btn-danger:disabled { opacity: .5; cursor: not-allowed; }
+
+.section-title {
+  font-size: .9rem;
+  font-weight: 600;
+  color: #444;
+  margin: .75rem 0 .25rem;
+  text-align: left;
+}
+
+.badge-activo { background: #dbeafe; color: #1e40af; }
+.badge-baja   { background: #e5e7eb; color: #374151; }
