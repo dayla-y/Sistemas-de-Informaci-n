@@ -98,4 +98,14 @@ export const dischargeChild = async (req, res) => {
       entityId: req.params.id,
       description: `Dio de baja al niño ${child.first_name} ${child.last_name}. Motivo: ${reason.trim()}`
     });
+    // Función para validar CURP
+    const isValidCURP = (curp) => {
+      if (!curp) return true; // Si es opcional
+      const regex = /^([A-Z][AEIOUX][A-Z]{2}\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[HM](?:AS|B[CS]|C[CLMSH]|DF|GT|GR|HG|JC|MC|MN|MS|NT|NL|OC|PL|QT|QR|SP|SL|SR|TC|TS|TL|VZ|YN|ZS|NE)[B-DF-HJ-NP-TV-Z]{3}[A-Z\d]\d)$/i;
+      return regex.test(curp.toUpperCase());
+    };
+
+    if (req.body.curp && !isValidCURP(req.body.curp)) {
+      return res.status(400).json({ message: 'El formato del CURP es inválido' });
+    }
 };

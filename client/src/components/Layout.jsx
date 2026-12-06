@@ -86,12 +86,12 @@ export default function Layout() {
               )}
 
               {user.role === 'cuidador' && (
-                <>
+  <>
                   <div className="menu-section">Mi Salón</div>
-                    <MenuLink to="/app/quick-attendance" label="Pase de Lista de mi Salón" active={isActive('/quick-attendance')} />
-                    {hasClassroom && <MenuLink to="/app/my-classroom" label="Ir a mi salón" active={isActive('/my-classroom')} />}
-                  </>
-                )}
+                  <MenuLink to="/app/quick-attendance" label="Pase de Lista" active={isActive('/quick-attendance')} />
+                  {hasClassroom && <MenuLink to="/app/my-classroom" label="Ir a mi salón" active={isActive('/my-classroom')} />}
+                </>
+              )}
             </>
           )}
 

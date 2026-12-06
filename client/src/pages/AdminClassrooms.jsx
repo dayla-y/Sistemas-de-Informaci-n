@@ -138,7 +138,7 @@ export default function AdminClassrooms() {
               <td>{c.enrolled_count}</td>
               <td>{c.capacity}</td>
               <td>
-                <Link to={`/admin/classrooms/${c.id}`} style={{ color: '#2563eb', fontWeight: 'bold' }}>
+                <Link to={`/app/admin/classrooms/${c.id}`} style={{ color: '#2563eb', fontWeight: 'bold' }}>
                   Gestionar
                 </Link>
               </td>

@@ -3,6 +3,7 @@ import { ClassroomModel } from '../models/classroom.js';
 import { SchoolCycleModel } from '../models/schoolCycle.js';
 import { ClassroomStudentModel } from '../models/classroomStudent.js';
 import { ChildModel } from '../models/child.js';
+import { pool } from '../config/db.js';
 
 const VALID_ACTIVITY_STATUS = ['programada', 'realizada', 'cancelada'];
 
@@ -22,9 +23,7 @@ export const createActivity = async (req, res) => {
   try {
     const classroom = await ClassroomModel.findById(req.params.id);
     if (!classroom) return res.status(404).json({ message: 'Salón no encontrado' });
-    if (!classroom.is_active) {
-      return res.status(409).json({ message: 'El salón está inactivo' });
-    }
+    if (!classroom.is_active) return res.status(409).json({ message: 'El salón está inactivo' });
 
     const {
       activity_type_id, title, description,
@@ -33,30 +32,42 @@ export const createActivity = async (req, res) => {
     } = req.body;
 
     if (!activity_type_id || !title || !scheduled_date) {
-      return res.status(400).json({
-        message: 'Tipo de actividad, título y fecha son obligatorios',
-      });
+      return res.status(400).json({ message: 'Tipo, título y fecha son obligatorios' });
     }
 
     const cycle = await SchoolCycleModel.findActive();
     if (!cycle) return res.status(409).json({ message: 'No hay ciclo activo' });
 
-    const { id } = await ActivityModel.create({
-      classroom_id: classroom.id,
-      cycle_id: cycle.id,
-      activity_type_id,
-      title: title.trim(),
-      description,
-      scheduled_date,
-      start_time,
-      end_time,
-      requires_supplies,
-      supplies_notes,
-      created_by: req.user.id,
-    });
+    // 1. Buscar todos los salones del mismo nivel (categoría) en este ciclo
+    const [siblingClassrooms] = await pool.query(
+      `SELECT id FROM classrooms 
+       WHERE age_category_id = ? AND cycle_id = ? AND is_active = 1`,
+      [classroom.age_category_id, cycle.id]
+    );
 
-    const activity = await ActivityModel.findById(id);
-    return res.status(201).json({ message: 'Actividad programada', activity });
+    // 2. Crear la actividad en cada salón del nivel
+    const createdIds = [];
+    for (const sibling of siblingClassrooms) {
+      const { id } = await ActivityModel.create({
+        classroom_id: sibling.id,
+        cycle_id: cycle.id,
+        activity_type_id,
+        title: title.trim(),
+        description,
+        scheduled_date,
+        start_time,
+        end_time,
+        requires_supplies,
+        supplies_notes,
+        created_by: req.user.id,
+      });
+      createdIds.push(id);
+    }
+
+    return res.status(201).json({ 
+      message: `Actividad programada para ${siblingClassrooms.length} salón(es) del nivel`,
+      createdIds 
+    });
   } catch (e) {
     console.error(e);
     return res.status(500).json({ message: 'Error en el servidor' });
@@ -112,13 +123,13 @@ export const getActivity = async (req, res) => {
 export const updateActivityStatus = async (req, res) => {
   try {
     const { status } = req.body;
-    if (!VALID_ACTIVITY_STATUS.includes(status)) {
-      return res.status(400).json({ message: 'Estado de actividad inválido' });
+    if (!['programada', 'realizada', 'cancelada'].includes(status)) {
+      return res.status(400).json({ message: 'Estado inválido' });
     }
     const activity = await ActivityModel.findById(req.params.id);
     if (!activity) return res.status(404).json({ message: 'Actividad no encontrada' });
     await ActivityModel.updateStatus(activity.id, status);
-    return res.json({ message: 'Estado de actividad actualizado' });
+    return res.json({ message: 'Estado actualizado' });
   } catch (e) {
     console.error(e);
     return res.status(500).json({ message: 'Error en el servidor' });

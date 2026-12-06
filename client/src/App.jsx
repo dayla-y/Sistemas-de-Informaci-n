@@ -25,6 +25,7 @@ import ClassroomFeedingPage from './pages/ClassroomFeeding';
 import ClassroomMedications from './pages/ClassroomMedications';
 import QuickAttendance from './pages/QuickAttendance';
 import PickupReports from './pages/PickupReports';
+import PrenatalPreinscriptionForm from './pages/PrenatalPreinscriptionForm';
 
 function PrivateRoute({ children, roles }) {
   const { user, loading } = useAuth();
@@ -45,6 +46,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/preinscription" element={<PreinscriptionForm />} />
+      <Route path="/prenatal-preinscription" element={<PrenatalPreinscriptionForm />} />
 
       {/* 2. RUTAS PRIVADAS ENVUELTAS EN EL LAYOUT */}
       <Route path="/app" element={<PrivateRoute><Layout /></PrivateRoute>}>

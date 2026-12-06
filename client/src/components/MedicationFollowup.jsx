@@ -240,4 +240,3 @@ export default function MedicationFollowup({ childId }) {
     </div>
   );
 }
-//TODO: Que el administrador sea el que ponga las actividades por nivel, el cuidador sólo marca de hechas/no hechas

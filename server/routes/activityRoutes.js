@@ -38,11 +38,13 @@ activityRouter.get('/', verifyToken,
   requireRole('admin','enfermeria','cuidador'), listActivities);
 activityRouter.get('/:id', verifyToken,
   requireRole('admin','enfermeria','cuidador'), getActivity);
+
+// Admin y Cuidador pueden cambiar estado y registrar participación
 activityRouter.put('/:id/status', verifyToken,
   requireRole('admin','cuidador'), updateActivityStatus);
-activityRouter.get('/:id/participation', verifyToken,
-  requireRole('admin','enfermeria','cuidador'), listActivityParticipation);
 activityRouter.post('/:id/participation', verifyToken,
   requireRole('admin','cuidador'), registerParticipation);
+activityRouter.get('/:id/participation', verifyToken,
+  requireRole('admin','enfermeria','cuidador'), listActivityParticipation);
 
 export default activityRouter;

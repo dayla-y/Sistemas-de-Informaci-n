@@ -8,6 +8,7 @@ function todayISO() {
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 10);
 }
+
 const EMPTY_FORM = {
   activity_type_id: '', title: '', description: '',
   scheduled_date: todayISO(), start_time: '', end_time: '',
@@ -23,13 +24,13 @@ export default function ClassroomActivities({ classroomId, students = [] }) {
   const [busy, setBusy] = useState(false);
 
   const [form, setForm] = useState(EMPTY_FORM);
-  const [expanded, setExpanded] = useState(null);   // activity_id abierta
-  const [participation, setParticipation] = useState({}); // activity_id → rows
+  const [expanded, setExpanded] = useState(null);
+  const [participation, setParticipation] = useState({});
   const [participationBusy, setParticipationBusy] = useState(null);
 
-  // Regla: admin SOLO ve. Cuidador (encargado) crea/edita/registra.
-  const canManage = user?.role === 'cuidador';
-  const isAdmin    = user?.role === 'admin';
+  // Regla: admin crea, admin y cuidador ejecutan
+  const isAdmin = user?.role === 'admin';
+  const canManage = isAdmin || user?.role === 'cuidador';
 
   const load = () => {
     setLoading(true);
@@ -50,7 +51,7 @@ export default function ClassroomActivities({ classroomId, students = [] }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!canManage) return;
+    if (!isAdmin) return; // Seguridad extra
     setBusy(true);
     setMsg({ type: '', text: '' });
     try {
@@ -60,7 +61,7 @@ export default function ClassroomActivities({ classroomId, students = [] }) {
         start_time: form.start_time || null,
         end_time: form.end_time || null,
       });
-      setMsg({ type: 'ok', text: 'Actividad programada' });
+      setMsg({ type: 'ok', text: 'Actividad programada para todo el nivel' });
       setForm(EMPTY_FORM);
       load();
     } catch (e) {
@@ -111,62 +112,32 @@ export default function ClassroomActivities({ classroomId, students = [] }) {
     <div className="subform" style={{ borderTop: '1px solid #eee', paddingTop: '1rem' }}>
       <h3>Actividades del salón</h3>
 
+      {/* FORMULARIO: SOLO VISIBLE PARA EL ADMINISTRADOR */}
       {isAdmin && (
-        <p style={{ fontSize: '.85rem', color: '#92400e', background: '#fef3c7',
-                    padding: '.5rem .75rem', borderRadius: 8 }}>
-          🔎 Como administrador <strong>solo puedes ver</strong> las actividades.
-          El cuidador (encargado) es quien las programa y registra la participación.
-        </p>
+        <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', background: '#f8fafc', padding: '1rem', borderRadius: 8, marginBottom: '1rem' }}>
+          <h4 style={{ margin: 0 }}>Programar nueva actividad (para todo el nivel)</h4>
+          <p style={{ fontSize: '.8rem', color: '#666', margin: 0 }}>
+            Esta actividad se replicará automáticamente en todos los salones de la misma categoría.
+          </p>
+          <select value={form.activity_type_id} onChange={e => setField('activity_type_id', e.target.value)} required>
+            <option value="">Tipo de actividad *</option>
+            {types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+          <input placeholder="Título *" value={form.title} onChange={e => setField('title', e.target.value)} required />
+          <textarea placeholder="Descripción" rows={2} value={form.description} onChange={e => setField('description', e.target.value)} />
+          
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+             <input type="date" value={form.scheduled_date} onChange={e => setField('scheduled_date', e.target.value)} required />
+             <input type="time" value={form.start_time} onChange={e => setField('start_time', e.target.value)} />
+             <input type="time" value={form.end_time} onChange={e => setField('end_time', e.target.value)} />
+          </div>
+
+          <button type="submit" disabled={busy}>Programar para el Nivel</button>
+        </form>
       )}
 
       {msg.text && <p className={msg.type}>{msg.text}</p>}
 
-      {/* Formulario: SOLO cuidador */}
-      {canManage && (
-        <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '.5rem' }}>
-          <h4>Programar nueva actividad</h4>
-          <select value={form.activity_type_id}
-                  onChange={e => setField('activity_type_id', e.target.value)} required>
-            <option value="">Tipo de actividad *</option>
-            {types.map(t => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
-          </select>
-          <input placeholder="Título *" value={form.title}
-                 onChange={e => setField('title', e.target.value)} required />
-          <textarea placeholder="Descripción" rows={2} value={form.description}
-                    onChange={e => setField('description', e.target.value)} />
-          <label>Fecha</label>
-          <input type="date" value={form.scheduled_date}
-                 onChange={e => setField('scheduled_date', e.target.value)} required />
-          <div style={{ display: 'flex', gap: '.5rem' }}>
-            <div style={{ flex: 1 }}>
-              <label>Hora inicio</label>
-              <input type="time" value={form.start_time}
-                     onChange={e => setField('start_time', e.target.value)} />
-            </div>
-            <div style={{ flex: 1 }}>
-              <label>Hora fin</label>
-              <input type="time" value={form.end_time}
-                     onChange={e => setField('end_time', e.target.value)} />
-            </div>
-          </div>
-          <label style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}>
-            <input type="checkbox" checked={form.requires_supplies}
-                   onChange={e => setField('requires_supplies', e.target.checked)} />
-            Requiere materiales / insumos
-          </label>
-          {form.requires_supplies && (
-            <input placeholder="¿Qué insumos?" value={form.supplies_notes}
-                   onChange={e => setField('supplies_notes', e.target.value)} />
-          )}
-          <button type="submit" disabled={busy}>
-            {busy ? 'Guardando...' : 'Programar actividad'}
-          </button>
-        </form>
-      )}
-
-      {/* Listado: todos ven */}
       {activities.length === 0 && (
         <p style={{ color: '#888' }}>Sin actividades programadas.</p>
       )}
@@ -196,11 +167,14 @@ export default function ClassroomActivities({ classroomId, students = [] }) {
             ))}
           </tbody>
         </table>
+        
       )}
+      
     </div>
   );
 }
 
+// ActivityRow
 function ActivityRow({
   activity, canManage, students, expanded,
   participation, busyChildId,
@@ -216,8 +190,8 @@ function ActivityRow({
         <td><small>{activity.type_name}</small></td>
         <td>
           <small>
-            {activity.start_time || '—'}
-            {activity.end_time ? ` → ${activity.end_time}` : ''}
+            {activity.start_time?.slice(0, 5) || '—'}
+            {activity.end_time ? ` a ${activity.end_time.slice(0,5)}` : ''}
           </small>
         </td>
         <td>{activity.participated_count ?? 0}</td>
@@ -232,11 +206,10 @@ function ActivityRow({
         </td>
         <td>
           <button onClick={onToggle}>
-            {expanded ? 'Ocultar' : 'Ver participación'}
+            {expanded ? 'Ocultar' : 'Participación'}
           </button>
           {canManage && activity.status === 'programada' && (
-            <button className="btn-ok" onClick={() => onChangeStatus(activity.id, 'realizada')}
-                    style={{ marginLeft: 4 }}>
+            <button className="btn-ok" onClick={() => onChangeStatus(activity.id, 'realizada')} style={{ marginLeft: 4 }}>
               Marcar realizada
             </button>
           )}
@@ -246,13 +219,15 @@ function ActivityRow({
       {expanded && (
         <tr>
           <td colSpan={7} style={{ background: '#fafafc' }}>
-            <h5 style={{ margin: '.25rem 0' }}>Participación</h5>
+            <h5 style={{ margin: '.25rem 0' }}>Participación de los niños</h5>
             {students.length === 0 && <p style={{ color: '#888' }}>Sin menores en el salón.</p>}
             {students.length > 0 && (
               <table className="admin-table" style={{ background: 'white' }}>
                 <thead>
-                  <tr><th>Menor</th><th>Participó</th><th>Notas</th>
-                      {canManage && <th>Acciones</th>}</tr>
+                  <tr>
+                    <th>Menor</th><th>Participó</th><th>Notas</th>
+                    {canManage && <th>Acciones</th>}
+                  </tr>
                 </thead>
                 <tbody>
                   {students.map(s => {
@@ -271,14 +246,10 @@ function ActivityRow({
                         {canManage && (
                           <td>
                             <div className="actions">
-                              <button className="btn-ok"
-                                      disabled={busyChildId === s.child_id}
-                                      onClick={() => onMarkParticipation(activity.id, s.child_id, true)}>
+                              <button className="btn-ok" disabled={busyChildId === s.child_id} onClick={() => onMarkParticipation(activity.id, s.child_id, true)}>
                                 Sí
                               </button>
-                              <button className="btn-danger"
-                                      disabled={busyChildId === s.child_id}
-                                      onClick={() => onMarkParticipation(activity.id, s.child_id, false)}>
+                              <button className="btn-danger" disabled={busyChildId === s.child_id} onClick={() => onMarkParticipation(activity.id, s.child_id, false)}>
                                 No
                               </button>
                             </div>
@@ -295,4 +266,5 @@ function ActivityRow({
       )}
     </>
   );
+
 }

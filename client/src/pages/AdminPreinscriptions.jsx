@@ -63,6 +63,21 @@ export default function AdminPreinscriptions() {
     }
   };
 
+  const handleCompleteBirth = async (id) => {
+  const first_name = window.prompt("Nombre del bebé:");
+  const last_name = window.prompt("Apellidos del bebé:");
+  const birth_date = window.prompt("Fecha de nacimiento (YYYY-MM-DD):");
+  const gender = window.prompt("Género (M/F):");
+
+  if (!first_name || !last_name || !birth_date || !gender) return;
+
+  try {
+    await api.preinscriptions.completeBirth(id, { first_name, last_name, birth_date, gender });
+    load(filter); // Recargar tabla
+  } catch (e) {
+    alert(e.message);
+  }
+};
   return (
     <div className="card" style={{ maxWidth: 900 }}>
       <h2>Preinscripciones</h2>
@@ -138,6 +153,19 @@ export default function AdminPreinscriptions() {
                       {msg.text}
                     </div>
                   )}
+                  <td>
+                    {p.status === 'esperando_nacimiento' ? (
+                      <div>
+                        <span className="badge badge-pendiente">Bebé en gestación</span>
+                        <div style={{ fontSize: '0.85rem' }}>FPP: {formatDate(p.expected_birth_date)}</div>
+                        <button className="btn-ok" onClick={() => handleCompleteBirth(p.id)} style={{ marginTop: 5 }}>
+                          Registrar Nacimiento
+                        </button>
+                      </div>
+                    ) : (
+                      <span className={`badge badge-${p.status}`}>{p.status}</span>
+                    )}
+                  </td>
                 </td>
               </tr>
             ))}

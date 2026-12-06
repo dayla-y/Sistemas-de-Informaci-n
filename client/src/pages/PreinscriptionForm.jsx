@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 
 const INITIAL = {
@@ -96,6 +96,17 @@ export default function PreinscriptionForm() {
       <p style={{ fontSize: '.85rem', color: '#666' }}>
         Completa los datos del niño y del tutor. Edad permitida: 1 mes a 4 años.
       </p>
+       <div style={{ padding: '1rem', background: '#eff6ff', borderRadius: 8, border: '1px solid #bfdbfe', marginBottom: '1rem' }}>
+        <h4 style={{ margin: '0 0 0.5rem', color: '#1e40af' }}>¿Aún no nace?</h4>
+        <p style={{ margin: '0 0 0.5rem', fontSize: '0.85rem', color: '#1e3a8a' }}>
+          Si esperas un bebé, puedes apartar su lugar con hasta 4 meses de anticipación.
+        </p>
+        <Link to="/prenatal-preinscription" style={{ color: '#2563eb', fontWeight: 'bold', fontSize: '0.9rem', textDecoration: 'underline' }}>
+          Ir a apartar lugar de bebé en camino →
+        </Link>
+      </div>
+
+      <h2>Preinscripción de niño</h2>
 
       {error && <p className="error">{error}</p>}
 

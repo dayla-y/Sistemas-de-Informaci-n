@@ -3,7 +3,7 @@ import { verifyToken } from '../middlewares/authMiddleware.js';
 import { requireRole } from '../middlewares/roleMiddleware.js';
 import {
   createPreinscription, listPreinscriptions,
-  approvePreinscription, rejectPreinscription
+  approvePreinscription, rejectPreinscription, completeBirth 
 } from '../controllers/preinscriptionController.js';
 
 const preRouter = Router();
@@ -14,6 +14,7 @@ preRouter.post(
   requireRole('admin', 'enfermeria', 'usuario_normal'),
   createPreinscription
 );
+preRouter.put('/:id/complete-birth', verifyToken, requireRole('admin'), completeBirth);
 
 // Sólo admin
 preRouter.get('/', verifyToken, requireRole('admin'), listPreinscriptions);

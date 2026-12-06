@@ -91,7 +91,7 @@ export default function AdminClassroomAssignment() {
           {filtered.map(c => (
             <tr key={c.id}>
               <td>
-                <Link to={`/children/${c.id}`} style={{ color: '#2563eb' }}>
+                <Link to={`/app/children/${c.id}`} style={{ color: '#2563eb' }}>
                   {c.last_name}, {c.first_name}
                 </Link>
               </td>

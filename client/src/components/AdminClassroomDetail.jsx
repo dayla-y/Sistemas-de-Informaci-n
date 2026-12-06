@@ -1,21 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../api';
+import ClassroomActivities from '../pages/ClassroomActivities';
 
 export default function AdminClassroomDetail() {
   const { id } = useParams();
   const [classroom, setClassroom] = useState(null);
   const [students, setStudents] = useState([]);
-  const [teachers, setTeachers] = useState([]);           // asignaciones activas del salón
+  const [teachers, setTeachers] = useState([]);
   const [allUsers, setAllUsers] = useState([]);
   const [children, setChildren] = useState([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState({ type: '', text: '' });
+  const [activeTab, setActiveTab] = useState('alumnos');
 
-  // Formulario responsable
   const [teacherForm, setTeacherForm] = useState({ user_id: '', role: 'auxiliar' });
-
-  // Formulario menor
   const [childForm, setChildForm] = useState({ child_id: '' });
 
   const load = () => {
@@ -43,9 +42,7 @@ export default function AdminClassroomDetail() {
     if (!teacherForm.user_id) return;
     setMsg({ type: '', text: '' });
     try {
-      await api.classrooms.teachers.assign(
-        id, Number(teacherForm.user_id), teacherForm.role
-      );
+      await api.classrooms.teachers.assign(id, Number(teacherForm.user_id), teacherForm.role);
       setTeacherForm({ user_id: '', role: 'auxiliar' });
       setMsg({ type: 'ok', text: 'Responsable asignado' });
       load();
@@ -84,8 +81,6 @@ export default function AdminClassroomDetail() {
 
   const encargado = teachers.find(t => t.role === 'encargado');
   const auxiliares = teachers.filter(t => t.role === 'auxiliar');
-
-  // Aviso de ratio (solo informativo)
   const enrolled = students.length;
   const ratio = classroom.max_children_per_teacher || 0;
   const ratioWarning = ratio > 0 && enrolled > ratio;
@@ -97,152 +92,139 @@ export default function AdminClassroomDetail() {
       <p><strong>Ciclo:</strong> {classroom.cycle_name}</p>
       <p>
         <strong>Inscritos:</strong> {enrolled} / {classroom.capacity}
-        {ratioWarning && (
-          <span style={{ color: '#b91c1c', marginLeft: 8 }}>
-            ⚠️ Supera la ratio sugerida ({ratio} por responsable)
-          </span>
-        )}
+        {ratioWarning && <span style={{ color: '#b91c1c', marginLeft: 8 }}>⚠️ Supera la ratio sugerida ({ratio})</span>}
       </p>
 
       {msg.text && <p className={msg.type}>{msg.text}</p>}
 
-      <h3>Equipo del salón</h3>
-
-      <div style={{ marginBottom: '.75rem' }}>
-        <strong>Encargado:</strong>{' '}
-        {encargado
-          ? <>{encargado.user_name} <small>({encargado.email})</small></>
-          : <em>Sin encargado asignado</em>}
-      </div>
-
-      <div>
-        <strong>Auxiliares:</strong>{' '}
-        {auxiliares.length === 0 && <em>Ninguno</em>}
-        {auxiliares.length > 0 && (
-          <ul style={{ margin: '.25rem 0 0 1rem' }}>
-            {auxiliares.map(a => (
-              <li key={a.id}>
-                {a.user_name} <small>({a.email})</small>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {teachers.length > 0 && (
-        <table className="admin-table" style={{ marginTop: '.75rem' }}>
-          <thead>
-            <tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Acciones</th></tr>
-          </thead>
-          <tbody>
-            {teachers.map(t => (
-              <tr key={t.id}>
-                <td>{t.user_name}</td>
-                <td><small>{t.email}</small></td>
-                <td>
-                  <span className={`badge ${t.role === 'encargado' ? 'badge-aprobada' : 'badge-activo'}`}>
-                    {t.role}
-                  </span>
-                </td>
-                <td>
-                  <div className="actions">
-                    {t.role === 'auxiliar' ? (
-                      <button className="btn-ok" onClick={() => changeRole(t.user_id, 'encargado')}>
-                        Hacer encargado
-                      </button>
-                    ) : (
-                      <button onClick={() => changeRole(t.user_id, 'auxiliar')}>
-                        Hacer auxiliar
-                      </button>
-                    )}
-                    <button className="btn-danger" onClick={() => unassignTeacher(t.user_id)}>
-                      Quitar
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      <h4 style={{ marginTop: '1rem' }}>Asignar nuevo responsable / auxiliar</h4>
-      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-        <select
-          value={teacherForm.user_id}
-          onChange={e => setTeacherForm({ ...teacherForm, user_id: e.target.value })}
+            {/* PESTAÑAS */}
+      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid #e5e7eb', marginBottom: '1.5rem' }}>
+        <button 
+          onClick={() => setActiveTab('alumnos')} 
+          style={{ 
+            background: activeTab === 'alumnos' ? '#eff6ff' : 'transparent', 
+            color: activeTab === 'alumnos' ? '#1e40af' : '#6b7280',
+            border: 'none', 
+            borderBottom: activeTab === 'alumnos' ? '3px solid #1e40af' : '3px solid transparent', 
+            padding: '0.75rem 1rem', 
+            fontWeight: activeTab === 'alumnos' ? 'bold' : 'normal', 
+            cursor: 'pointer',
+            fontSize: '1rem',
+            transition: 'all 0.2s'
+          }}
         >
-          <option value="">Selecciona usuario...</option>
-          {allUsers
-            .filter(u => ['admin', 'enfermeria', 'cuidador'].includes(u.role))
-            .map(u => (
-              <option key={u.id} value={u.id}>
-                {u.name} — {u.role}
-              </option>
-            ))}
-        </select>
-        <select
-          value={teacherForm.role}
-          onChange={e => setTeacherForm({ ...teacherForm, role: e.target.value })}
+          Alumnos y Equipo
+        </button>
+        
+        <button 
+          onClick={() => setActiveTab('actividades')} 
+          style={{ 
+            background: activeTab === 'actividades' ? '#eff6ff' : 'transparent', 
+            color: activeTab === 'actividades' ? '#1e40af' : '#6b7280',
+            border: 'none', 
+            borderBottom: activeTab === 'actividades' ? '3px solid #1e40af' : '3px solid transparent', 
+            padding: '0.75rem 1rem', 
+            fontWeight: activeTab === 'actividades' ? 'bold' : 'normal', 
+            cursor: 'pointer',
+            fontSize: '1rem',
+            transition: 'all 0.2s'
+          }}
         >
-          <option value="auxiliar">Auxiliar</option>
-          <option value="encargado">Encargado</option>
-        </select>
-        <button onClick={assignTeacher} disabled={!teacherForm.user_id}>
-          Asignar
+          Actividades Educativas
         </button>
       </div>
-      <p style={{ fontSize: '.8rem', color: '#888' }}>
-        Al asignar a un usuario que ya está en otro salón, se cerrará su asignación previa.
-        Si asignas un nuevo encargado, el anterior queda como histórico.
-      </p>
 
-      <h3 style={{ marginTop: '1.5rem' }}>Menores en el salón</h3>
-      {students.length === 0 && <p style={{ color: '#888' }}>Sin menores asignados</p>}
-      {students.length > 0 && (
-        <table className="admin-table">
-          <thead>
-            <tr><th>Nombre</th><th>Nacimiento</th><th>Estado</th><th></th></tr>
-          </thead>
-          <tbody>
-            {students.map(s => (
-              <tr key={s.id}>
-                <td>{s.last_name}, {s.first_name}</td>
-                <td>{s.birth_date?.slice(0,10)}</td>
-                <td><span className={`badge badge-${s.status}`}>{s.status}</span></td>
-                <td>
-                  <button
-                    className="btn-danger"
-                    onClick={async () => {
-                      await api.classrooms.unassignStudent(id, s.child_id);
-                      load();
-                    }}
-                  >
-                    Quitar
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* CONTENIDO PESTAÑA ALUMNOS */}
+      {activeTab === 'alumnos' && (
+        <>
+          <h3>Equipo del salón</h3>
+          <div style={{ marginBottom: '.75rem' }}>
+            <strong>Encargado:</strong> {encargado ? <>{encargado.user_name} <small>({encargado.email})</small></> : <em>Sin encargado asignado</em>}
+          </div>
+          <div>
+            <strong>Auxiliares:</strong>{' '}
+            {auxiliares.length === 0 && <em>Ninguno</em>}
+            {auxiliares.length > 0 && (
+              <ul style={{ margin: '.25rem 0 0 1rem' }}>
+                {auxiliares.map(a => <li key={a.id}>{a.user_name} <small>({a.email})</small></li>)}
+              </ul>
+            )}
+          </div>
+
+          {teachers.length > 0 && (
+            <table className="admin-table" style={{ marginTop: '.75rem' }}>
+              <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Acciones</th></tr></thead>
+              <tbody>
+                {teachers.map(t => (
+                  <tr key={t.id}>
+                    <td>{t.user_name}</td>
+                    <td><small>{t.email}</small></td>
+                    <td><span className={`badge ${t.role === 'encargado' ? 'badge-aprobada' : 'badge-activo'}`}>{t.role}</span></td>
+                    <td>
+                      <div className="actions">
+                        {t.role === 'auxiliar' ? (
+                          <button className="btn-ok" onClick={() => changeRole(t.user_id, 'encargado')}>Hacer encargado</button>
+                        ) : (
+                          <button onClick={() => changeRole(t.user_id, 'auxiliar')}>Hacer auxiliar</button>
+                        )}
+                        <button className="btn-danger" onClick={() => unassignTeacher(t.user_id)}>Quitar</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          <h4 style={{ marginTop: '1rem' }}>Asignar nuevo responsable / auxiliar</h4>
+          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+            <select value={teacherForm.user_id} onChange={e => setTeacherForm({ ...teacherForm, user_id: e.target.value })}>
+              <option value="">Selecciona usuario...</option>
+              {allUsers.filter(u => ['admin', 'enfermeria', 'cuidador'].includes(u.role)).map(u => (
+                <option key={u.id} value={u.id}>{u.name} — {u.role}</option>
+              ))}
+            </select>
+            <select value={teacherForm.role} onChange={e => setTeacherForm({ ...teacherForm, role: e.target.value })}>
+              <option value="auxiliar">Auxiliar</option>
+              <option value="encargado">Encargado</option>
+            </select>
+            <button onClick={assignTeacher} disabled={!teacherForm.user_id}>Asignar</button>
+          </div>
+
+          <h3 style={{ marginTop: '1.5rem' }}>Menores en el salón</h3>
+          {students.length === 0 && <p style={{ color: '#888' }}>Sin menores asignados</p>}
+          {students.length > 0 && (
+            <table className="admin-table">
+              <thead><tr><th>Nombre</th><th>Nacimiento</th><th>Estado</th><th></th></tr></thead>
+              <tbody>
+                {students.map(s => (
+                  <tr key={s.id}>
+                    <td>{s.last_name}, {s.first_name}</td>
+                    <td>{s.birth_date?.slice(0,10)}</td>
+                    <td><span className={`badge badge-${s.status}`}>{s.status}</span></td>
+                    <td>
+                      <button className="btn-danger" onClick={async () => { await api.classrooms.unassignStudent(id, s.child_id); load(); }}>Quitar</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          <div style={{ display: 'flex', gap: '.5rem', marginTop: '1rem' }}>
+            <select value={childForm.child_id} onChange={e => setChildForm({ child_id: e.target.value })}>
+              <option value="">Selecciona menor...</option>
+              {children.filter(c => c.status !== 'baja').map(c => <option key={c.id} value={c.id}>{c.last_name}, {c.first_name}</option>)}
+            </select>
+            <button onClick={assignStudent} disabled={!childForm.child_id}>Asignar menor</button>
+          </div>
+        </>
       )}
 
-      <div style={{ display: 'flex', gap: '.5rem', marginTop: '.5rem' }}>
-        <select
-          value={childForm.child_id}
-          onChange={e => setChildForm({ child_id: e.target.value })}
-        >
-          <option value="">Selecciona menor...</option>
-          {children
-            .filter(c => c.status !== 'baja')
-            .map(c => (
-              <option key={c.id} value={c.id}>{c.last_name}, {c.first_name}</option>
-            ))}
-        </select>
-        <button onClick={assignStudent} disabled={!childForm.child_id}>
-          Asignar menor
-        </button>
-      </div>
+      {/* CONTENIDO PESTAÑA ACTIVIDADES */}
+      {activeTab === 'actividades' && (
+        <ClassroomActivities classroomId={id} students={students} />
+      )}
     </div>
   );
 }

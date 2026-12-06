@@ -1,3 +1,5 @@
+-- Active: 1796572469704@@localhost@3306@Towalbk
+-- Active: 1790471601189@@127.0.0.1@3306
 -- =========================================================
 -- 1) Intervenciones de enfermería sin receta (curitas, hielo, etc.)
 -- =========================================================
@@ -129,3 +131,20 @@ CREATE TABLE IF NOT EXISTS anthropometric_records (
 );
 
 DESCRIBE medications;
+
+
+ALTER TABLE preinscriptions 
+  MODIFY COLUMN first_name VARCHAR(80) NULL,
+  MODIFY COLUMN last_name VARCHAR(80) NULL,
+  MODIFY COLUMN birth_date DATE NULL,
+  MODIFY COLUMN gender ENUM('M','F') NULL,
+  ADD COLUMN expected_birth_date DATE NULL AFTER birth_date,
+  ADD COLUMN is_born TINYINT(1) NOT NULL DEFAULT 1 AFTER gender;
+
+ ALTER TABLE children 
+  ADD COLUMN curp VARCHAR(18) UNIQUE NULL AFTER last_name,
+  ADD COLUMN birth_certificate_ref VARCHAR(100) NULL AFTER curp; 
+
+-- En la tabla de preinscripciones
+ALTER TABLE preinscriptions
+  ADD COLUMN curp VARCHAR(18) UNIQUE NULL AFTER last_name;
