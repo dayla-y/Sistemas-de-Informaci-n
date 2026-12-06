@@ -1,35 +1,64 @@
+import PDFDocument from 'pdfkit';
 import { StaffActivityReportModel } from '../../models/staffActivityReport.js';
-import { createDoc, sectionTitle, table, footer, fmtDate, fmtDateTime, pipeToResponse } from '../../utils/pdf/helpers.js';
 
 export async function buildStaffReportPdf({ from, to, userId, role, res }) {
   const data = await StaffActivityReportModel.build({ from, to, userId, role });
-  const { actions } = data;
 
-  const doc = createDoc({
-    title: 'Bitácora de Operación y Auditoría',
-    subtitle: `Rango: ${fmtDate(from)} → ${fmtDate(to)} · Generado: ${fmtDateTime(new Date())}`,
+  const doc = new PDFDocument({ margin: 40, size: 'A4', layout: 'landscape' });
+  const buffers = [];
+
+  doc.on('data', buffers.push.bind(buffers));
+  doc.on('end', () => {
+    const pdfData = Buffer.concat(buffers);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="bitacora_${from}_${to}.pdf"`);
+    res.send(pdfData);
   });
 
-  sectionTitle(doc, 'Registro Cronológico de Acciones');
+  // --- CABECERA ---
+  doc.fontSize(20).fillColor('#1e40af').text('Towalbk - Bitácora de Operaciones', { align: 'center' });
+  doc.fontSize(10).fillColor('#666').text(`Rango: ${from} al ${to} · Generado: ${new Date().toLocaleString('es-MX')}`, { align: 'center' });
+  doc.moveDown(1.5);
 
-  if (actions.length === 0) {
-    doc.fillColor('#6b7280').text('No hay registros en este rango de fechas.').fillColor('#000');
+  // --- TABLA ---
+  if (data.actions.length === 0) {
+    doc.fontSize(12).fillColor('#000').text('No hay actividad registrada en este rango de fechas.', { align: 'center' });
   } else {
-    const rows = actions.map(a => ({
-      fecha: fmtDateTime(a.created_at),
-      usuario: `${a.user_name} (${a.user_role})`,
-      accion: a.action_type.toUpperCase(),
-      detalle: a.description,
-    }));
+    const y = doc.y;
+    doc.fontSize(10).fillColor('#000').font('Helvetica-Bold');
+    doc.text('Fecha/Hora', 40, y);
+    doc.text('Usuario', 180, y);
+    doc.text('Rol', 320, y);
+    doc.text('Acción', 420, y);
+    doc.text('Descripción', 520, y);
+    
+    doc.moveDown(0.5);
+    doc.font('Helvetica').fontSize(9);
+    
+    // Línea separadora
+    doc.moveTo(40, doc.y).lineTo(800, doc.y).stroke();
+    doc.moveDown(0.5);
 
-    table(doc, [
-      { header: 'Fecha/Hora', key: 'fecha', width: 110 },
-      { header: 'Usuario', key: 'usuario', width: 120 },
-      { header: 'Acción', key: 'accion', width: 80 },
-      { header: 'Descripción del suceso', key: 'detalle', width: 300 },
-    ], rows);
+    // Recorremos las acciones
+    data.actions.forEach(action => {
+      // Evitar que se salga de la página
+      if (doc.y > 550) {
+        doc.addPage();
+        doc.fontSize(9).font('Helvetica');
+      }
+
+      const currentY = doc.y;
+      const dateStr = new Date(action.created_at).toLocaleString('es-MX');
+      
+      doc.text(dateStr, 40, currentY, { width: 130 });
+      doc.text(action.user_name, 180, currentY, { width: 130 });
+      doc.text(action.user_role, 320, currentY, { width: 90 });
+      doc.text(action.action_type, 420, currentY, { width: 90 });
+      doc.text(action.description, 520, currentY, { width: 250 });
+
+      doc.moveDown(0.5);
+    });
   }
 
-  footer(doc, `Towalbk · Reporte de Auditoría · ${fmtDate(from)} → ${fmtDate(to)}`);
-  pipeToResponse(doc, res, `auditoria_${from}_${to}.pdf`);
+  doc.end();
 }

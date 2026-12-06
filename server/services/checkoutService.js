@@ -1,4 +1,3 @@
-// services/checkoutService.js
 import { PickupModel } from '../models/pickup.js';
 import { CheckoutModel } from '../models/checkout.js';
 import { ChildModel } from '../models/child.js';
@@ -26,9 +25,10 @@ export async function authorizeCheckoutAndGeneratePdf({
 
   const storedName = personName || (effectiveMethod !== 'manual' ? 'ESP32-NFC' : null);
   if (!storedName) {
-    throw Object.assign(new Error('Falta el nombre de quien recoge'), { status: 400 });
+    throw Object.assign(new Error('Falta el nombre de quien recoge (o usa method + ok/token)'), { status: 400 });
   }
 
+  // 1. Validar (restricciones, que esté dentro, que esté autorizado)
   const validation = await PickupModel.validatePickup({
     childId, personName, personIdNumber, token,
   });
@@ -46,17 +46,21 @@ export async function authorizeCheckoutAndGeneratePdf({
     });
   }
 
-  // 1) Autorizar salida (ya NO generamos el PDF aquí)
+  // 2. Autorizar salida en BD
   const { checkinId, date, pdfId } = await CheckoutModel.authorizeCheckout({
-    childId, pickedUpBy: storedName, pickedUpByIdNumber: personIdNumber || null,
-    checkedOutByUserId, isAuthorized: true, notes,
-    pickupMethod: effectiveMethod, pickupToken: token || null,
-    pickupAuthorized: true, pickupAuthorizedPersonId: validation.authorizedPerson?.id || null,
+    childId,
+    pickedUpBy: storedName,
+    pickedUpByIdNumber: personIdNumber || null,
+    checkedOutByUserId,
+    isAuthorized: true,
+    notes,
+    pickupMethod: effectiveMethod, 
+    pickupToken: token || null,
+    pickupAuthorized: true,
+    pickupAuthorizedPersonId: validation.authorizedPerson?.id || null,
   });
-  const fechaMexico = new Intl.DateTimeFormat('en-CA', { 
-    timeZone: 'America/Mexico_City' 
-  }).format(new Date());
 
+  // 3. Registrar intento exitoso
   await PickupModel.logAttempt({
     child_id: childId, checkin_id: checkinId, method: effectiveMethod, token,
     person_name: personName || null, person_id_number: personIdNumber || null,
@@ -65,7 +69,11 @@ export async function authorizeCheckoutAndGeneratePdf({
     created_by: checkedOutByUserId,
   });
 
-  // Devolvemos la URL para que el front sepa dónde pedir el PDF
+  // 4. Calcular fecha en México para el PDF
+  const fechaMexico = new Intl.DateTimeFormat('en-CA', { 
+    timeZone: 'America/Mexico_City' 
+  }).format(new Date());
+
   return {
     checkinId,
     date: fechaMexico,
