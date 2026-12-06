@@ -40,6 +40,23 @@ export default function PickupPanel({ childId }) {
       setBusy(false);
     }
   };
+  const descargarPdf = async (url, filename) => {
+    try {
+      const res = await fetch(url, { credentials: 'include' });
+      if (!res.ok) throw new Error('No se pudo descargar');
+      const blob = await res.blob();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename || 'resumen.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(link.href);
+    } catch (e) {
+      console.error("Fallo la descarga automática", e);
+    }
+  };
+
 
   const authorize = async () => {
     setBusy(true);
@@ -56,7 +73,7 @@ export default function PickupPanel({ childId }) {
             }
           : {
               method: mode,             // 'nfc' | 'huella'
-              ok: form.ok || true,
+              ok: form.ok === true,
               token: form.token || undefined,
               person_name: form.person_name || undefined,
               person_id_number: form.person_id_number || undefined,
@@ -64,8 +81,13 @@ export default function PickupPanel({ childId }) {
             };
 
       const res = await api.pickup.checkout(childId, body);
-      setMsg({ type: 'ok', text: 'Salida autorizada y resumen diario generado' });
-      setPdfReady(res.checkout?.pdfUrl || null);
+            setMsg({ type: 'ok', text: 'Salida autorizada y resumen diario generado' });
+      
+      const url = res.checkout?.pdfUrl;
+      setPdfReady(url);
+      if (url) {
+        descargarPdf(url, `resumen_${childId}_${res.checkout.date}.pdf`);
+      }
       setValidation(null);
       setForm({ person_name: '', person_id_number: '', token: '', ok: false, notes: '' });
       load();
@@ -75,6 +97,7 @@ export default function PickupPanel({ childId }) {
       setBusy(false);
     }
   };
+
 
   if (!status) return <p>Cargando estado...</p>;
 

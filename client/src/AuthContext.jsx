@@ -7,10 +7,14 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+    useEffect(() => {
     api.me()
       .then(({ user }) => setUser(user))
-      .catch(() => setUser(null))
+      .catch(() => {
+        // Si da error (ej. 401), significa que no hay sesión.
+        // No hacemos nada, solo quitamos el "loading".
+        setUser(null);
+      })
       .finally(() => setLoading(false));
   }, []);
 

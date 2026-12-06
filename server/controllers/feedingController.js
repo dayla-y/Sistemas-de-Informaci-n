@@ -1,3 +1,4 @@
+import { pool } from '../config/db.js';
 import { FeedingModel } from '../models/feeding.js';
 import { ChildModel } from '../models/child.js';
 import { ClassroomModel } from '../models/classroom.js';
@@ -62,7 +63,6 @@ export const registerMeal = async (req, res) => {
 
     // Si se marca que pidió extra, debe venir cuánto y si se sirvió
     if (asked_extra && !extra_served) {
-      // permitido: pidió pero no se le dio (por restricción o falta de insumo)
     }
 
     const record = await FeedingModel.upsertRecord({
@@ -232,5 +232,27 @@ export const lowStockAlerts = async (req, res) => {
   } catch (e) {
     console.error(e);
     return res.status(500).json({ message: 'Error en el servidor' });
+  }
+};
+
+export const getClassroomSchedules = async (req, res) => {
+  try {
+    // Obtenemos la categoría del salón
+    const [classroom] = await pool.query(
+      'SELECT age_category_id FROM classrooms WHERE id = ?',
+      [req.params.id]
+    );
+    if (!classroom.length) return res.status(404).json({ message: 'Salón no encontrado' });
+
+    // Buscamos los horarios que le corresponden a esa categoría
+    const [schedules] = await pool.query(
+      'SELECT * FROM meal_schedules WHERE age_category_id = ? AND is_active = 1 ORDER BY start_time',
+      [classroom[0].age_category_id]
+    );
+
+    return res.json({ schedules });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ message: 'Error al obtener horarios' });
   }
 };

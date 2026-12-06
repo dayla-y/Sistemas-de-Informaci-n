@@ -35,13 +35,13 @@ export default function ClassroomView() {
           : teachers.map(t => `${t.user_name} (${t.role})`).join(', ')}
       </p>
       <p>
-        <Link to={`/classrooms/${id}/attendance`}>→ Pase de lista</Link>
+        <Link to={`/app/classrooms/${id}/attendance`}>→ Pase de lista</Link>
       </p>
       <p>
-        <Link to={`/classrooms/${id}/feeding`}>→ Comedor e inventario</Link>
+        <Link to={`/app/classrooms/${id}/feeding`}>→ Comedor e inventario</Link>
       </p>
       <p>
-        <Link to={`/classrooms/${id}/medications`}>→ Pase de medicamentos</Link>
+        <Link to={`/app/classrooms/${id}/medications`}>→ Pase de medicamentos</Link>
       </p>
       <h3>Menores</h3>
       {students.length === 0 && <p style={{ color: '#888' }}>Sin menores</p>}
@@ -56,7 +56,7 @@ export default function ClassroomView() {
                 <td>{s.last_name}, {s.first_name}</td>
                 <td>{s.birth_date?.slice(0,10)}</td>
                 <td><span className={`badge badge-${s.status}`}>{s.status}</span></td>
-                <td><Link to={`/children/${s.child_id}`}>Ver detalle</Link></td>
+                <Link to={`/app/children/${s.child_id}`}>Ver detalle</Link>
               </tr>
             ))}
           </tbody>

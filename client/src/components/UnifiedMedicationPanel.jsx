@@ -2,8 +2,12 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
 
-function todayISO() { return new Date().toISOString().slice(0, 10); }
-
+function todayISO() {
+  const d = new Date();
+  // Ajustamos al timezone local
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+}
 const SOURCE_LABEL = { receta: 'Con receta', botiquin: 'Botiquín' };
 
 const STATUS_BADGE = {

@@ -70,13 +70,13 @@ export const ClassroomChangeRequestModel = {
     );
   },
 
-  async reject(id, reviewerId, reason) {
+    async reject(id, reviewerId, reason) {
     await pool.query(
       `UPDATE classroom_change_requests
        SET status = 'rechazada', reviewed_by = ?, reviewed_at = NOW(),
            rejection_reason = ?
        WHERE id = ? AND status = 'pendiente'`,
-      [reviewerId, id, reason]
+      [reviewerId, reason, id]
     );
   },
 };

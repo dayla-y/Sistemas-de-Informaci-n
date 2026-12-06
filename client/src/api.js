@@ -27,6 +27,7 @@ export const api = {
     remove: (id,body) => request(`/api/children/${id}`, { method: 'DELETE', body: JSON.stringify(body) }),
     classroom: (childId) => request(`/api/children/${childId}/classroom`),
     status: (childId) => request(`/api/children/${childId}/status`),
+    quickList: () => request('/api/children/quick-list'),
   },
   preinscriptions: {
     create:  (body)   => request('/api/preinscriptions', { method: 'POST', body: JSON.stringify(body) }),
@@ -121,6 +122,12 @@ export const api = {
     approve: (id)          => request(`/api/classroom-change-requests/${id}/approve`, { method: 'PUT' }),
     reject:  (id, reason)  => request(`/api/classroom-change-requests/${id}/reject`, { method: 'PUT', body: JSON.stringify({ reason }) }),
   },
+  daily: {
+    summary: (childId, date) =>
+      request(`/api/children/${childId}/daily-summary${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+    log: (childId, date) =>
+      request(`/api/children/${childId}/daily-log${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  },
     attendance: {
     // Por niño
     listForChild: (childId, { from, to } = {}) => {
@@ -203,6 +210,7 @@ export const api = {
       const q = ageCategoryId ? `?ageCategoryId=${ageCategoryId}` : '';
       return request(`/api/feeding/schedules${q}`);
     },
+    classroomSchedules: (classroomId) => request(`/api/classrooms/${classroomId}/feeding/schedules`),
     childSchedules: (childId) => request(`/api/children/${childId}/feeding/schedules`),
     listChildRecords: (childId, { from, to } = {}) => {
       const q = new URLSearchParams();
@@ -234,6 +242,7 @@ export const api = {
       }),
       alerts:  (classroomId)        => request(`/api/classrooms/${classroomId}/inventory/alerts`),
     },
+    
   },
     medications: {
     list: (childId) =>
@@ -385,7 +394,7 @@ export const api = {
         method: 'PUT', body: JSON.stringify(body),
       }),
   },
-    pickup: {
+      pickup: {
     validate: (childId, body) =>
       request(`/api/children/${childId}/pickup/validate`, {
         method: 'POST', body: JSON.stringify(body),
@@ -408,6 +417,14 @@ export const api = {
       deactivate:  (childId, id)   => request(`/api/children/${childId}/restraining-orders/${id}`, {
         method: 'DELETE',
       }),
+    },
+    listDailyPdfs: (params) => {
+      const q = new URLSearchParams();
+      if (params.from) q.set('from', params.from);
+      if (params.to) q.set('to', params.to);
+      // Si el query está vacío, no ponemos el signo de interrogación
+      const queryString = q.toString() ? `?${q.toString()}` : '';
+      return request(`/api/children/reports/daily-pdfs${queryString}`);
     },
   },
 };

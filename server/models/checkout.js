@@ -53,21 +53,36 @@ export const CheckoutModel = {
          WHERE id = ?`,
         [checkedOutByUserId, pickedUpBy, notes || null, inside.id]
       );
+      const checkinDate = new Date(inside.checked_in_at);
 
-      const date = String(inside.checked_in_at).slice(0, 10);
+      const date = checkinDate.toISOString().slice(0, 10);
+      
+      // Usamos ON DUPLICATE KEY UPDATE para evitar el error si se hace doble clic
       const [r] = await conn.query(
         `INSERT INTO daily_summary_pdfs
           (child_id, checkin_id, summary_date, status, requested_by)
-         VALUES (?, ?, ?, 'pendiente', ?)`,
+        VALUES (?, ?, ?, 'pendiente', ?)
+        ON DUPLICATE KEY UPDATE 
+          status = 'pendiente', 
+          requested_by = VALUES(requested_by)`,
         [childId, inside.id, date, checkedOutByUserId]
       );
 
+      let pdfId = r.insertId;
+      if (pdfId === 0) {
+        // Si fue un UPDATE en lugar de INSERT, buscamos el ID existente
+        const [[existing]] = await conn.query(
+          'SELECT id FROM daily_summary_pdfs WHERE checkin_id = ?',
+          [inside.id]
+        );
+        pdfId = existing.id;
+      }
       await conn.commit();
       return {
         checkinId: inside.id,
         childId,
         date,
-        pdfId: r.insertId,
+        pdfId: pdfId,
       };
     } catch (e) {
       await conn.rollback();
@@ -105,5 +120,25 @@ export const CheckoutModel = {
       [childId, date]
     );
     return rows[0] || null;
+  },
+  
+  async listPdfs({ from, to, childId }) {
+    const where = ["d.status = 'generado'"]; 
+    const params = [];
+    
+    if (from) { where.push('DATE_FORMAT(d.summary_date, "%Y-%m-%d") >= ?'); params.push(from); }
+    if (to) { where.push('DATE_FORMAT(d.summary_date, "%Y-%m-%d") <= ?'); params.push(to); }
+    if (childId) { where.push('d.child_id = ?'); params.push(childId); }
+
+    const sql = `
+      SELECT d.*, ch.first_name, ch.last_name
+      FROM daily_summary_pdfs d
+      JOIN children ch ON ch.id = d.child_id
+      WHERE ${where.join(' AND ')}
+      ORDER BY d.generated_at DESC
+    `;
+    const [rows] = await pool.query(sql, params);
+    
+    return rows;
   },
 };

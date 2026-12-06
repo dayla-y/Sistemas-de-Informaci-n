@@ -11,8 +11,12 @@ const STATUS_OPTIONS = [
   { value: 'salida_tarde',           label: 'Salida tarde' },
 ];
 
-function todayISO() { return new Date().toISOString().slice(0, 10); }
-
+function todayISO() {
+  const d = new Date();
+  // Ajustamos al timezone local
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+}
 export default function ClassroomAttendance() {
   const { id } = useParams();
   const { user } = useAuth();

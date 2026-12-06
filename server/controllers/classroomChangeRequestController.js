@@ -50,6 +50,15 @@ export const createChangeRequest = async (req, res) => {
     console.error(e);
     res.status(500).json({ message: 'Error en el servidor' });
   }
+  
+  // LOG
+  await logAction({
+    userId: req.user.id,
+    actionType: 'solicitar',
+    entityType: 'cambio_salon',
+    entityId: id,
+    description: `Solicitó cambio de salón para ${child.first_name} ${child.last_name} hacia el salón ${toClassroom.code}. Motivo: ${reason}`
+  });
 };
 
 export const listChangeRequests = async (req, res) => {
@@ -61,6 +70,7 @@ export const listChangeRequests = async (req, res) => {
     console.error(e);
     res.status(500).json({ message: 'Error en el servidor' });
   }
+
 };
 
 export const approveChangeRequest = async (req, res) => {
@@ -88,9 +98,8 @@ export const approveChangeRequest = async (req, res) => {
       });
     }
 
-    // Ejecutamos el movimiento y aprobamos en secuencia.
-    // (Si quisieras atomicidad total, esto debería ir en una sola transacción;
-    //  para el MVP lo dejamos simple.)
+    // TODO: Ejecutamos el movimiento y aprobamos en secuencia.
+    // Para atomicidad total, esto debería ir en una sola transacción;
     await ClassroomStudentModel.moveToClassroom({
       child_id: child.id,
       to_classroom_id: toClassroom.id,
@@ -105,25 +114,47 @@ export const approveChangeRequest = async (req, res) => {
     console.error(e);
     res.status(500).json({ message: 'Error en el servidor' });
   }
+    // LOG
+    await logAction({
+      userId: req.user.id,
+      actionType: 'aprobar',
+      entityType: 'cambio_salon',
+      entityId: request.id,
+      description: `Aprobó el cambio de salón de ${child.first_name} ${child.last_name} desde ${request.from_code || 'Ninguno'} hacia ${request.to_code}`
+    });
+
+    res.json({ message: 'Solicitud aprobada y menor reasignado' });
 };
 
 export const rejectChangeRequest = async (req, res) => {
   try {
     const { reason } = req.body;
+    const requestId = req.params.id;
+
     if (!reason || !reason.trim()) {
       return res.status(400).json({ message: 'El motivo de rechazo es obligatorio' });
     }
 
-    const request = await ClassroomChangeRequestModel.findById(req.params.id);
+    const request = await ClassroomChangeRequestModel.findById(requestId);
     if (!request) return res.status(404).json({ message: 'Solicitud no encontrada' });
     if (request.status !== 'pendiente') {
       return res.status(409).json({ message: 'La solicitud ya fue revisada' });
     }
 
-    await ClassroomChangeRequestModel.reject(req.params.id, req.user.id, reason.trim());
+    await ClassroomChangeRequestModel.reject(requestId, req.user.id, reason.trim());
     res.json({ message: 'Solicitud rechazada' });
   } catch (e) {
     console.error(e);
     res.status(500).json({ message: 'Error en el servidor' });
   }
+    // LOG
+    await logAction({
+      userId: req.user.id,
+      actionType: 'rechazar',
+      entityType: 'cambio_salon',
+      entityId: request.id,
+      description: `Rechazó el cambio de salón de ${request.first_name} ${request.last_name} hacia ${request.to_code}. Motivo: ${reason}`
+    });
+
+    res.json({ message: 'Solicitud rechazada' });
 };

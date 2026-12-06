@@ -9,6 +9,18 @@ import { ClassroomStudentModel } from '../models/classroomStudent.js';
 // INTERVENCIONES SIN RECETA
 // ============================================================
 
+/*
+TODO:
+Terminar de seguir el patrón en todo:
+  await logAction({
+    userId: req.user.id,
+    actionType: 'crear', //depende del tipo, crear, eliminar, cambiar, ey
+    entityType: 'incidente', //lo que se hizo
+    entityId: id,
+    description: `Registró un incidente (${incident_type}) para ${child.first_name} ${child.last_name}`
+  });
+ */
+
 // POST /api/children/:childId/nursing/interventions
 export const createIntervention = async (req, res) => {
   try {
@@ -110,12 +122,20 @@ export const createIncident = async (req, res) => {
       witnesses, first_aid_given, first_aid_notes,
       requires_canalization, photo_url,
     });
+      await logAction({
+      userId: req.user.id,
+      actionType: 'crear',
+      entityType: 'incidente',
+      entityId: id,
+      description: `Registró un incidente (${incident_type}) para ${child.first_name} ${child.last_name}`
+    });
 
     return res.status(201).json({ message: 'Incidente registrado', id });
   } catch (e) {
     console.error(e);
     return res.status(500).json({ message: 'Error en el servidor' });
   }
+
 };
 
 // GET /api/children/:childId/incidents

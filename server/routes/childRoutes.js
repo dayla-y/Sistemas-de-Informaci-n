@@ -29,7 +29,7 @@ import {
   childMedicationRouter,
   childNursingReportRouter,
 } from './medicationFollowupRoutes.js';
-import { getChildStatus } from '../controllers/checkinController.js';
+import { getChildStatus, listDailyPdfs } from '../controllers/checkinController.js';
 import {
   childNursingRouter,
   childIncidentsRouter,
@@ -38,18 +38,35 @@ import {
 import { buildDailySummaryPdf } from '../utils/pdf/dailySummaryPdf.js';
 import { childMedicationsTodayRouter } from './unifiedMedicationRoutes.js';
 import { childPickupRouter } from './pickupRoutes.js';
-
+import { getQuickAttendanceList } from '../controllers/quickAttendanceController.js';
 
 // === RUTAS DE NIÑOS ===
 childRouter.get('/', verifyToken, requireRole('admin','enfermeria','cuidador'), listChildren);
+
+// 1. RUTA RÁPIDA
+childRouter.get(
+  '/quick-list', 
+  verifyToken, 
+  requireRole('admin', 'enfermeria', 'cuidador'), 
+  getQuickAttendanceList
+);
+
+// 2. RUTA DE REPORTES
+childRouter.get(
+  '/reports/daily-pdfs',
+  verifyToken,
+  requireRole('admin'),
+  listDailyPdfs
+);
+
+// 3. RUTAS CON ID
 childRouter.get('/:id', verifyToken, requireRole('admin','enfermeria','cuidador'), getChild);
 childRouter.post('/', verifyToken, requireRole('admin','enfermeria'), createChild);
 childRouter.put('/:id', verifyToken, requireRole('admin','enfermeria'), updateChild);
 childRouter.delete('/:id', verifyToken, requireRole('admin'), dischargeChild);
+childRouter.get('/', verifyToken, requireRole('admin','enfermeria','cuidador'), listChildren);
 
 // === RUTAS DE PERSONAS AUTORIZADAS ===
-// TODO: (Implementar listAuthorized y removeAuthorized en controlador)
-// FIXME: Hacer que sólo los administradores puedan modificar a las personas autorizadas de los niños
 childRouter.get('/:childId/authorized', verifyToken, requireRole('admin','enfermeria','cuidador'), listAuthorized);
 childRouter.post('/:childId/authorized', verifyToken, requireRole('admin','enfermeria'), addAuthorized);
 childRouter.delete('/:childId/authorized/:id', verifyToken, requireRole('admin','enfermeria'), removeAuthorized);
@@ -95,7 +112,8 @@ childRouter.get(
   requireRole('admin', 'enfermeria', 'cuidador'),
   async (req, res, next) => {
     try {
-      const date = req.query.date || new Date().toISOString().slice(0, 10);
+      const hoyMexico = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
+  const date = req.query.date || hoyMexico;
       
       // 1. Obtener el buffer
       const buffer = await buildDailySummaryPdf({ childId: req.params.childId, date });
@@ -118,8 +136,8 @@ childRouter.get(
   getChildStatus
 );
 
-childRouter.use('/:childId', childPickupRouter);
 
 childRouter.use('/:childId/medications', childMedicationsTodayRouter);
+childRouter.use('/:childId', childPickupRouter);
 
 export default childRouter;

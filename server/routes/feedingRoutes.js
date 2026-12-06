@@ -13,6 +13,7 @@ import {
   listInventory,
   setInventory,
   lowStockAlerts,
+  getClassroomSchedules,
 } from '../controllers/feedingController.js';
 
 // Montado en /api/children/:childId/feeding (mergeParams)
@@ -38,6 +39,7 @@ export const classroomFeedingRouter = Router({ mergeParams: true });
 
 classroomFeedingRouter.get('/feeding', verifyToken,
   requireRole('admin','enfermeria','cuidador'), listClassroomMeals);
+  classroomFeedingRouter.get('/feeding/schedules', verifyToken, requireRole('admin','enfermeria','cuidador'), getClassroomSchedules);
 classroomFeedingRouter.get('/inventory', verifyToken,
   requireRole('admin','enfermeria','cuidador'), listInventory);
 classroomFeedingRouter.put('/inventory', verifyToken,

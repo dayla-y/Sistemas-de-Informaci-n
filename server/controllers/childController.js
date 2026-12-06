@@ -29,6 +29,13 @@ export const createChild = async (req, res) => {
       first_name, last_name, birth_date, gender,
       allergies, medical_notes, created_by: req.user.id
     });
+    await logAction({
+    userId: req.user.id,
+    actionType: 'crear',
+    entityType: 'niño',
+    entityId: child.id,
+    description: `Dio de alta al niño ${first_name} ${last_name}`
+  });
     return res.status(201).json({ message: 'Niño registrado', child });
   } catch (e) {
     console.error(e);
@@ -82,4 +89,13 @@ export const dischargeChild = async (req, res) => {
     console.error(e);
     res.status(500).json({ message: 'Error en el servidor' });
   }
+  const child = await ChildModel.findById(req.params.id);
+  
+    await logAction({
+      userId: req.user.id,
+      actionType: 'eliminar',
+      entityType: 'niño',
+      entityId: req.params.id,
+      description: `Dio de baja al niño ${child.first_name} ${child.last_name}. Motivo: ${reason.trim()}`
+    });
 };

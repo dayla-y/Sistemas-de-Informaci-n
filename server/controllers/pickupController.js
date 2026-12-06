@@ -1,5 +1,6 @@
 import { PickupModel } from '../models/pickup.js';
 import { ChildModel } from '../models/child.js';
+import { CheckoutModel } from '../models/checkout.js';
 import { authorizeCheckoutAndGeneratePdf } from '../services/checkoutService.js';
 
 // ============================================================
@@ -194,5 +195,17 @@ export const listPickupAttempts = async (req, res) => {
   } catch (e) {
     console.error(e);
     return res.status(500).json({ message: 'Error en el servidor' });
+  }
+};
+
+export const listDailyPdfs = async (req, res) => {
+  try {
+    const { from, to, childId } = req.query;
+    console.log("Buscando PDFs con:", from, to);
+    const pdfs = await CheckoutModel.listPdfs({ from, to, childId });
+    return res.json({ pdfs });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ message: 'Error al listar reportes' });
   }
 };

@@ -76,8 +76,8 @@ export default function ChildrenList() {
             {children.map((c) => (
               <tr key={c.id}>
             <td>
-                <Link to={`/children/${c.id}`} style={{ color: '#2563eb', textDecoration: 'none', fontWeight: 'bold' }}>
-                {c.last_name}, {c.first_name}
+                <Link to={`/app/children/${c.id}`} style={{ color: '#2563eb', textDecoration: 'none', fontWeight: 'bold' }}>
+                  {c.last_name}, {c.first_name}
                 </Link>
             </td>
             <td>{formatDate(c.birth_date)}</td>
@@ -85,7 +85,7 @@ export default function ChildrenList() {
             <td>
                   {c.status !== 'baja' && (
                     <button
-                      className="btn-danger"
+                      assName="btn-danger"
                       disabled={busyId === c.id}
                       onClick={() => handleDischarge(c.id)}
                     >

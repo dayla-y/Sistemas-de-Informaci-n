@@ -8,8 +8,12 @@ const METHOD_OPTIONS = [
   { value: 'institucional', label: 'Institucional' },
 ];
 
-function todayISO() { return new Date().toISOString().slice(0, 10); }
-
+function todayISO() {
+  const d = new Date();
+  // Ajustamos al timezone local
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+}
 export default function JustificationsPanel({ childId }) {
   const { user } = useAuth();
   const [list, setList] = useState([]);

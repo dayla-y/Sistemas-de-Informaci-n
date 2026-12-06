@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 
 export const COLORS = {
-  primary:   '#1e40af',
+  primary:   '#559da4',
   danger:    '#991b1b',
   warning:   '#92400e',
   ok:        '#065f46',

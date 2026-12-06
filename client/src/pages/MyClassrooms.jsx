@@ -1,3 +1,4 @@
+// pages/MyClassrooms.jsx
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
@@ -17,6 +18,7 @@ export default function MyClassrooms() {
   if (loading) return <p>Cargando mi salón...</p>;
   if (error) return <p className="error">{error}</p>;
 
+  // Si no hay salón, no redirigir, solo mostrar un mensaje
   if (classrooms.length === 0) {
     return (
       <div className="card">
@@ -44,7 +46,7 @@ export default function MyClassrooms() {
           </p>
           <p><small>Categoría: {c.category_name}</small></p>
           <p><small>Inscritos: {c.enrolled_count} / {c.capacity}</small></p>
-          <Link to={`/classrooms/${c.classroom_id}`}>Ver salón</Link>
+          <Link to={`/app/classrooms/${c.classroom_id}`}>Ver salón y alumnos</Link>
         </div>
       ))}
     </div>

@@ -3,8 +3,12 @@ import { api } from '../api';
 import { useAuth } from '../AuthContext';
 import NewMedicationForm from './NewMedicationForm';
 
-function todayISO() { return new Date().toISOString().slice(0, 10); }
-
+function todayISO() {
+  const d = new Date();
+  // Ajustamos al timezone local
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+}
 const EVENT_TYPES = [
   { value: 'vomito',            label: 'Vómito' },
   { value: 'rechazo',           label: 'Rechazó el medicamento' },
@@ -20,7 +24,7 @@ const SEVERITIES = [
   { value: 'grave',     label: 'Grave' },
 ];
 
-export default function MedicationFollowup({ childId }) {
+export default function MedicationFollowup({ childId, userRole }) {
   const { user } = useAuth();
   const [medications, setMedications] = useState([]);
   const [doses, setDoses] = useState([]);
@@ -39,6 +43,8 @@ export default function MedicationFollowup({ childId }) {
   });
 
   const canRegister = ['admin', 'enfermeria', 'cuidador'].includes(user?.role);
+  const canSeeDetails = userRole === 'admin' || userRole === 'enfermeria';
+  const canRegisterEvents = ['admin', 'enfermeria', 'cuidador'].includes(userRole);
 
   const load = () => {
     setLoading(true);
@@ -101,35 +107,8 @@ export default function MedicationFollowup({ childId }) {
       <h3>Seguimiento de tratamientos</h3>
       {msg.text && <p className={msg.type}>{msg.text}</p>}
 
-      {/* BOTÓN NUEVO MEDICAMENTO */}
-        {canRegister && (
-            <div style={{ marginBottom: '.5rem' }}>
-            <button
-                className="btn-ok"
-                onClick={() => setShowNewForm(s => !s)}
-            >
-                {showNewForm ? 'Cancelar' : '+ Nuevo medicamento'}
-            </button>
-            </div>
-        )}
-
-        {showNewForm && (
-            <NewMedicationForm
-            childId={childId}
-            onCreated={(newStartDate) => { 
-                setShowNewForm(false); 
-                if (newStartDate) setDate(newStartDate); 
-                    setTimeout(() => {
-                load(); 
-                }, 300);
-            }}
-            />
-        )}
-
-      {medications.length === 0 && !showNewForm && (
-        <p style={{ color: '#888' }}>
-          Sin tratamientos activos. Recuerda: solo se registran con receta médica vigente.
-        </p>
+      {medications.length === 0 && (
+        <p style={{ color: '#888' }}>Sin tratamientos activos.</p>
       )}
 
       {medications.length > 0 && (
@@ -138,69 +117,38 @@ export default function MedicationFollowup({ childId }) {
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Medicamento</th><th>Dosis</th><th>Vía</th>
-                <th>Horarios</th><th>Periodo</th><th>Receta</th>
-                {canRegister && <th>Acciones</th>}
+                {canSeeDetails && <th>Medicamento</th>}
+                {canSeeDetails && <th>Dosis</th>}
+                <th>Horarios</th>
+                <th>Periodo</th>
+                {canSeeDetails && <th>Receta</th>}
               </tr>
             </thead>
             <tbody>
               {medications.map(m => (
                 <tr key={m.id}>
-                  <td>{m.name}</td>
-                  <td>
-                    {m.dose_quantity
-                      ? `${m.dose_quantity} ${m.dose_unit || ''}`
-                      : m.dose}
-                  </td>
-                  <td>{m.administration_route || '—'}</td>
+                  {canSeeDetails && <td>{m.name}</td>}
+                  {canSeeDetails && (
+                    <td>{m.dose_quantity ? `${m.dose_quantity} ${m.dose_unit || ''}` : m.dose}</td>
+                  )}
                   <td><small>{m.schedule_times || m.schedule || '—'}</small></td>
                   <td>
-                    <small>
-                      {m.start_date?.slice(0,10)} → {m.end_date?.slice(0,10) || '—'}
-                    </small>
+                    <small>{m.start_date?.slice(0,10)} → {m.end_date?.slice(0,10) || '—'}</small>
                   </td>
-                  <td><small>{m.prescription_ref || '—'}</small></td>
-                  {canRegister && (
-                    <td>
-                      {/* Botón de editar más discreto */}
-                      <button
-                        style={{ 
-                          background: 'transparent', 
-                          border: '1px solid #ddd', 
-                          color: '#666', 
-                          padding: '.25rem .5rem',
-                          fontSize: '.75rem',
-                          cursor: 'pointer',
-                          borderRadius: '4px'
-                        }}
-                        onClick={() => setEditing(editing?.id === m.id ? null : m)}
-                      >
-                        {editing?.id === m.id ? 'Cancelar' : 'Editar'}
-                      </button>
-                    </td>
-                  )}
+                  {canSeeDetails && <td><small>{m.prescription_ref || '—'}</small></td>}
                 </tr>
               ))}
             </tbody>
           </table>
-
-          {/* FORMULARIO DE EDICIÓN INLINE */}
-          {editing && (
-            <EditMedicationForm
-              childId={childId}
-              medication={editing}
-              onSaved={() => { setEditing(null); load(); }}
-              onCancel={() => setEditing(null)}
-            />
-          )}
         </>
       )}
 
+      {/* Dosis del día */}
       <div className="toolbar" style={{ marginTop: '.75rem' }}>
         <label>Dosis del día:</label>
-        <input type="date" max={todayISO()} value={date}
-               onChange={e => setDate(e.target.value)} />
+        <input type="date" max={new Date().toISOString().slice(0, 10)} value={date} onChange={e => setDate(e.target.value)} />
       </div>
+
 
       {doses.length === 0 && (
         <p style={{ color: '#888' }}>No hay dosis programadas para esta fecha.</p>
