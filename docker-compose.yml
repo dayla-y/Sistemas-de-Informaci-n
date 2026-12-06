@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # --- BASE DE DATOS ---
+  db:
+    image: mysql:8.0
+    container_name: towalbk_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: Towalbk
+      TZ: America/Mexico_City # Para arreglar el bug de la hora
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./server/db:/docker-entrypoint-initdb.d
+
+  # --- BACKEND ---
+  server:
+    build: ./server
+    container_name: towalbk_server
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - DB_HOST=db
+      - DB_USER=root
+      - DB_PASSWORD=root
+      - DB_NAME=Towalbk
+      - DB_PORT=3306
+      - PORT=3000
+      - JWT_SECRET=tu_clave_secreta_super_segura
+      - TZ=America/Mexico_City
+    depends_on:
+      - db
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+    command: npm run dev # Descomenta esto si usas nodemon en desarrollo
+
+  # --- FRONTEND ---
+  client:
+    build: ./client
+    container_name: towalbk_client
+    restart: always
+    ports:
+      - "5173:5173" # El puerto por defecto de Vite
+    environment:
+      - VITE_API_URL=http://localhost:3000/api
+      - TZ=America/Mexico_City
+    depends_on:
+      - server
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+
+volumes:
+  db_data:
