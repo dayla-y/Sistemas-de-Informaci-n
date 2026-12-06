@@ -4,39 +4,39 @@ import { pool } from '../config/db.js';
 
 export const createPreinscription = async (req, res) => {
   try {
-    const { 
-      first_name, last_name, birth_date, gender, expected_birth_date, is_born,
-      guardian_name, guardian_phone, guardian_email, notes 
+    const {
+      first_name, last_name, birth_date, gender,
+      expected_birth_date, is_born,
+      guardian_name, guardian_phone, guardian_email, notes
     } = req.body;
 
     if (!guardian_name || !guardian_phone) {
       return res.status(400).json({ message: 'Nombre y teléfono del tutor son obligatorios' });
     }
 
-    // Si el bebé YA nació, validamos que tenga nombre y fecha real
-    if (is_born !== false) {
-      if (!first_name || !last_name || !birth_date || !gender) {
-        return res.status(400).json({ message: 'Nombre, fecha de nacimiento y género son obligatorios para niños nacidos' });
+    const isPrenatal = is_born === false || is_born === 0;
+
+    if (isPrenatal) {
+      if (!expected_birth_date) {
+        return res.status(400).json({ message: 'La fecha probable de parto es obligatoria' });
       }
     } else {
-      // Si NO ha nacido, requerimos la fecha probable de parto
-      if (!expected_birth_date) {
-        return res.status(400).json({ message: 'La fecha probable de parto es obligatoria para bebés en gestación' });
+      if (!first_name || !last_name || !birth_date || !gender) {
+        return res.status(400).json({ message: 'Faltan datos del niño (nombre, fecha de nacimiento, género)' });
       }
     }
 
     const pre = await PreinscriptionModel.create({
-      first_name: is_born !== false ? first_name : null,
-      last_name: is_born !== false ? last_name : null,
-      birth_date: is_born !== false ? birth_date : null,
-      gender: is_born !== false ? gender : null,
-      expected_birth_date: is_born === false ? expected_birth_date : null,
-      is_born: is_born !== false ? 1 : 0,
+      first_name: isPrenatal ? null : first_name,
+      last_name: isPrenatal ? null : last_name,
+      birth_date: isPrenatal ? null : birth_date,
+      gender: isPrenatal ? null : gender,
+      expected_birth_date: isPrenatal ? expected_birth_date : null,
+      is_born: isPrenatal ? 0 : 1,
       guardian_name,
       guardian_phone,
       guardian_email: guardian_email || null,
-      notes: notes || null,
-      status: is_born === false ? 'esperando_nacimiento' : 'pendiente'
+      notes: notes || null
     });
 
     res.status(201).json({ message: 'Preinscripción registrada', preinscription: pre });
@@ -46,17 +46,26 @@ export const createPreinscription = async (req, res) => {
   }
 };
 
-// Nueva función: Actualizar preinscripción cuando el bebé nace
+export const listPreinscriptions = async (req, res) => {
+  try {
+    const { status } = req.query;
+    const items = await PreinscriptionModel.list(status);
+    res.json({ preinscriptions: items });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ message: 'Error en el servidor' });
+  }
+};
+
 export const completeBirth = async (req, res) => {
   try {
     const { id } = req.params;
     const { first_name, last_name, birth_date, gender } = req.body;
 
     if (!first_name || !last_name || !birth_date || !gender) {
-      return res.status(400).json({ message: 'Todos los datos del bebé son obligatorios para completar el registro' });
+      return res.status(400).json({ message: 'Todos los datos del bebé son obligatorios' });
     }
 
-    // 1. Actualizamos la preinscripción
     await pool.query(
       `UPDATE preinscriptions 
        SET first_name = ?, last_name = ?, birth_date = ?, gender = ?, is_born = 1, status = 'pendiente' 
@@ -71,7 +80,6 @@ export const completeBirth = async (req, res) => {
   }
 };
 
-// Aprobación (sin cambios significativos, pero asegurando que ya nació)
 export const approvePreinscription = async (req, res) => {
   try {
     const pre = await PreinscriptionModel.findById(req.params.id);
@@ -102,5 +110,16 @@ export const approvePreinscription = async (req, res) => {
     console.error(e);
     res.status(500).json({ message: 'Error en el servidor' });
   }
-  
+};
+
+export const rejectPreinscription = async (req, res) => {
+  try {
+    const { reason } = req.body;
+    if (!reason) return res.status(400).json({ message: 'Motivo requerido' });
+    await PreinscriptionModel.reject(req.params.id, req.user.id, reason);
+    res.json({ message: 'Preinscripción rechazada' });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ message: 'Error en el servidor' });
+  }
 };
