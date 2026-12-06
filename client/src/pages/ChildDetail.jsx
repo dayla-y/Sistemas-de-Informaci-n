@@ -72,7 +72,7 @@ export default function ChildDetail() {
   const canSeePayments = isAdmin;
 
   // MEDICAMENTOS Y EXPEDIENTE CLÍNICO COMPLETO (Admin y Enfermería)
-  const canSeeMedicalRecord = isAdmin || isNurse;
+  const canSeeMedicalRecord = isNurse;
   
   // RESTRICCIONES ALIMENTARIAS (Admin, Enfermería y Cuidador)
   const canSeeDietRestrictions = isAdmin || isNurse || isCaregiver;
@@ -84,20 +84,22 @@ export default function ChildDetail() {
   const canSeeFeeding = isAdmin || isCaregiver;
 
   // INCIDENTES Y ENFERMERÍA (Admin, Enfermería y Cuidador)
-  const canSeeIncidents = isAdmin || isNurse || isCaregiver;
-  const canSeeNursingInterventions = isAdmin || isNurse || isCaregiver;
+  const canSeeIncidents =  isNurse;
+  const canSeeNursingInterventions = isNurse;
 
-  // PESO Y TALLA (Enfermería y Admin)
-  const canSeeAnthropometrics = isAdmin || isNurse;
+  // PESO Y TALLA (Enfermería)
+  const canSeeAnthropometrics = isNurse;
 
   // CAMBIO DE SALÓN (Cuidador solicita, Admin aprueba. Aquí solo mostramos el form al cuidador/admin)
-  const canRequestClassroomChange = isAdmin || isCaregiver;
+  const canRequestClassroomChange = isCaregiver;
 
   // INSUMOS (Admin, Enfermería, Cuidador)
   const canSeeSupplies = isAdmin || isNurse || isCaregiver;
 
   // RESUMEN DIARIO / PDF (Admin y Enfermería)
   const canSeeDailySummary = isAdmin || isNurse;
+
+  
 
 
   // --- RENDERIZADO POR PESTAÑAS ---
@@ -146,13 +148,14 @@ export default function ChildDetail() {
         ))}
       </div>
 
-      {/* CONTENIDO DE LAS PESTAÑAS */}
+            {/* CONTENIDO DE LAS PESTAÑAS */}
       <div>
         {/* --- PESTAÑA GENERAL --- */}
         {activeTab === 'general' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {canSeeSupplies && <ChildSupplies childId={id} />}
             
+            {/* SOLO EL CUIDADOR SOLICITA CAMBIO DE SALÓN AQUÍ */}
             {canRequestClassroomChange && (
               <ClassroomChangeRequestForm childId={id} currentClassroomId={classroom?.classroom_id} />
             )}
@@ -172,9 +175,10 @@ export default function ChildDetail() {
             {canSeeMedicalRecord && <MedicalRecord childId={id} />}
             {canSeeDietRestrictions && <DietRestrictions childId={id} />}
             
-            {/* El componente MedicationFollowup debe adaptarse internamente para ocultar receta al cuidador */}
+            {/* Medicamentos: Admin/Enfermería ven todo, Cuidador solo horarios */}
             {canSeeMedications && <MedicationFollowup childId={id} userRole={user.role} />}
             
+            {/* Peso y talla: SOLO Enfermería y Admin */}
             {canSeeAnthropometrics && <AnthropometricsPanel childId={id} />}
           </div>
         )}
@@ -182,6 +186,7 @@ export default function ChildDetail() {
         {/* --- PESTAÑA OPERACIÓN DIARIA --- */}
         {activeTab === 'operations' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {/* Alimentación: SOLO Cuidador (o Admin si requiere auditar) */}
             {canSeeFeeding && <FeedingPanel childId={id} />}
             
             {canSeeIncidents && <IncidentsPanel childId={id} />}

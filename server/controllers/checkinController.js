@@ -6,6 +6,7 @@ import { CheckinModel } from '../models/checkin.js';
 import { validateAgeForReception } from '../utils/age.js';
 import { CheckoutModel } from '../models/checkout.js';
 
+const hoyMexico = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
 // POST /api/children/:childId/checkins
 // Body:
 // {
@@ -162,7 +163,7 @@ export const checkout = async (req, res) => {
 export const getChildStatus = async (req, res) => {
   try {
     const inside = await CheckoutModel.isInside(req.params.childId);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = hoyMexico;
     const pdf = await CheckoutModel.findPdf(req.params.childId, today);
 
     return res.json({

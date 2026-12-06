@@ -1,30 +1,25 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
-import NewMedicationForm from './NewMedicationForm';
 
-function todayISO() {
-  const d = new Date();
-  // Ajustamos al timezone local
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 10);
-}
+function todayISO() { return new Date().toISOString().slice(0, 10); }
+
 const EVENT_TYPES = [
-  { value: 'vomito',            label: 'Vómito' },
-  { value: 'rechazo',           label: 'Rechazó el medicamento' },
-  { value: 'reaccion_adversa',  label: 'Reacción adversa' },
-  { value: 'somnolencia',       label: 'Somnolencia' },
-  { value: 'fiebre',            label: 'Fiebre' },
-  { value: 'otro',              label: 'Otro' },
+  { value: 'vomito', label: 'Vómito' },
+  { value: 'rechazo', label: 'Rechazó el medicamento' },
+  { value: 'reaccion_adversa', label: 'Reacción adversa' },
+  { value: 'somnolencia', label: 'Somnolencia' },
+  { value: 'fiebre', label: 'Fiebre' },
+  { value: 'otro', label: 'Otro' },
 ];
 
 const SEVERITIES = [
-  { value: 'leve',      label: 'Leve' },
-  { value: 'moderada',  label: 'Moderada' },
-  { value: 'grave',     label: 'Grave' },
+  { value: 'leve', label: 'Leve' },
+  { value: 'moderada', label: 'Moderada' },
+  { value: 'grave', label: 'Grave' },
 ];
 
-export default function MedicationFollowup({ childId, userRole }) {
+export default function MedicationFollowup({ childId }) {
   const { user } = useAuth();
   const [medications, setMedications] = useState([]);
   const [doses, setDoses] = useState([]);
@@ -33,18 +28,21 @@ export default function MedicationFollowup({ childId, userRole }) {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState({ type: '', text: '' });
   const [busy, setBusy] = useState(null);
-  const [showNewForm, setShowNewForm] = useState(false);
-  const [editing, setEditing] = useState(null);
-
   const [expandedDose, setExpandedDose] = useState(null);
+  
   const [eventForm, setEventForm] = useState({
     event_type: 'vomito', severity: 'leve', description: '',
     reported_to_nursing: false,
   });
 
+  // Estado para el nuevo medicamento
+  const [showAddMed, setShowAddMed] = useState(false);
+  const [medForm, setMedForm] = useState({
+    name: '', dose: '', schedule_times: '', start_date: todayISO(), end_date: '', prescription_ref: ''
+  });
+
+  const canSeeDetails = user?.role === 'admin' || user?.role === 'enfermeria';
   const canRegister = ['admin', 'enfermeria', 'cuidador'].includes(user?.role);
-  const canSeeDetails = userRole === 'admin' || userRole === 'enfermeria';
-  const canRegisterEvents = ['admin', 'enfermeria', 'cuidador'].includes(userRole);
 
   const load = () => {
     setLoading(true);
@@ -63,6 +61,7 @@ export default function MedicationFollowup({ childId, userRole }) {
   };
   useEffect(load, [childId, date]);
 
+  // --- ACCIONES DE DOSIS ---
   const setDoseStatus = async (doseId, status) => {
     setBusy(doseId);
     setMsg({ type: '', text: '' });
@@ -78,20 +77,32 @@ export default function MedicationFollowup({ childId, userRole }) {
 
   const addEvent = async (doseId) => {
     setBusy(doseId);
-    setMsg({ type: '', text: '' });
     try {
       const res = await api.medications.addDoseEvent(doseId, eventForm);
-      setMsg({
-        type: 'ok',
-        text: res.nursingReportId
-          ? 'Evento registrado y reportado a enfermería'
-          : 'Evento registrado',
-      });
-      setEventForm({
-        event_type: 'vomito', severity: 'leve', description: '',
-        reported_to_nursing: false,
-      });
+      setMsg({ type: 'ok', text: 'Evento registrado' });
+      setEventForm({ event_type: 'vomito', severity: 'leve', description: '', reported_to_nursing: false });
       setExpandedDose(null);
+      load();
+    } catch (e) {
+      setMsg({ type: 'error', text: e.message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // --- NUEVO MEDICAMENTO ---
+  const submitMedication = async (e) => {
+    e.preventDefault();
+    setBusy('new-med');
+    setMsg({ type: '', text: '' });
+    try {
+      await api.medications.create(childId, {
+        ...medForm,
+        end_date: medForm.end_date || null,
+      });
+      setMsg({ type: 'ok', text: 'Medicamento registrado y dosis generadas.' });
+      setShowAddMed(false);
+      setMedForm({ name: '', dose: '', schedule_times: '', start_date: todayISO(), end_date: '', prescription_ref: '' });
       load();
     } catch (e) {
       setMsg({ type: 'error', text: e.message });
@@ -104,62 +115,87 @@ export default function MedicationFollowup({ childId, userRole }) {
 
   return (
     <div className="subform" style={{ borderTop: '1px solid #eee', paddingTop: '1rem' }}>
-      <h3>Seguimiento de tratamientos</h3>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h3>Seguimiento de tratamientos</h3>
+        {canSeeDetails && !showAddMed && (
+          <button className="btn-ok" onClick={() => setShowAddMed(true)}>
+            + Registrar Medicamento
+          </button>
+        )}
+      </div>
+      
       {msg.text && <p className={msg.type}>{msg.text}</p>}
 
-      {medications.length === 0 && (
-        <p style={{ color: '#888' }}>Sin tratamientos activos.</p>
+      {/* FORMULARIO DE ALTA */}
+      {showAddMed && canSeeDetails && (
+        <form onSubmit={submitMedication} style={{ background: '#f8fafc', padding: '1rem', borderRadius: 8, marginBottom: '1rem', border: '1px solid #e2e8f0' }}>
+          <h4 style={{ margin: '0 0 1rem' }}>Nuevo Tratamiento (Requiere Receta)</h4>
+          
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <input placeholder="Nombre del medicamento *" value={medForm.name} onChange={e => setMedForm({...medForm, name: e.target.value})} required />
+            <input placeholder="Dosis (ej. 5 ml) *" value={medForm.dose} onChange={e => setMedForm({...medForm, dose: e.target.value})} required />
+            <input placeholder="Horarios (ej. 08:00,14:00) *" value={medForm.schedule_times} onChange={e => setMedForm({...medForm, schedule_times: e.target.value})} required />
+            <input placeholder="Folio de receta (opcional)" value={medForm.prescription_ref} onChange={e => setMedForm({...medForm, prescription_ref: e.target.value})} />
+            
+            <div>
+              <label style={{ fontSize: '0.8rem', display: 'block', marginBottom: 4 }}>Inicio *</label>
+              <input type="date" value={medForm.start_date} onChange={e => setMedForm({...medForm, start_date: e.target.value})} required style={{ width: '100%' }} />
+            </div>
+            <div>
+              <label style={{ fontSize: '0.8rem', display: 'block', marginBottom: 4 }}>Fin (opcional)</label>
+              <input type="date" value={medForm.end_date} onChange={e => setMedForm({...medForm, end_date: e.target.value})} style={{ width: '100%' }} />
+            </div>
+          </div>
+          
+          <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem' }}>
+            <button type="submit" disabled={busy === 'new-med'}>{busy === 'new-med' ? 'Guardando...' : 'Guardar Tratamiento'}</button>
+            <button type="button" onClick={() => setShowAddMed(false)} style={{ background: '#9ca3af' }}>Cancelar</button>
+          </div>
+        </form>
       )}
 
+      {/* TABLA DE TRATAMIENTOS ACTIVOS */}
       {medications.length > 0 && (
-        <>
-          <h4>Tratamientos activos</h4>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                {canSeeDetails && <th>Medicamento</th>}
-                {canSeeDetails && <th>Dosis</th>}
-                <th>Horarios</th>
-                <th>Periodo</th>
-                {canSeeDetails && <th>Receta</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {medications.map(m => (
-                <tr key={m.id}>
-                  {canSeeDetails && <td>{m.name}</td>}
-                  {canSeeDetails && (
-                    <td>{m.dose_quantity ? `${m.dose_quantity} ${m.dose_unit || ''}` : m.dose}</td>
-                  )}
-                  <td><small>{m.schedule_times || m.schedule || '—'}</small></td>
-                  <td>
-                    <small>{m.start_date?.slice(0,10)} → {m.end_date?.slice(0,10) || '—'}</small>
-                  </td>
-                  {canSeeDetails && <td><small>{m.prescription_ref || '—'}</small></td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
-
-      {/* Dosis del día */}
-      <div className="toolbar" style={{ marginTop: '.75rem' }}>
-        <label>Dosis del día:</label>
-        <input type="date" max={new Date().toISOString().slice(0, 10)} value={date} onChange={e => setDate(e.target.value)} />
-      </div>
-
-
-      {doses.length === 0 && (
-        <p style={{ color: '#888' }}>No hay dosis programadas para esta fecha.</p>
-      )}
-
-      {doses.length > 0 && (
         <table className="admin-table">
           <thead>
             <tr>
-              <th>Hora</th><th>Medicamento</th><th>Dosis</th>
-              <th>Estado</th><th>Administró</th>
+              {canSeeDetails && <th>Medicamento</th>}
+              {canSeeDetails && <th>Dosis</th>}
+              <th>Horarios</th>
+              <th>Periodo</th>
+              {canSeeDetails && <th>Receta</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {medications.map(m => (
+              <tr key={m.id}>
+                {canSeeDetails && <td>{m.name}</td>}
+                {canSeeDetails && <td>{m.dose_quantity ? `${m.dose_quantity} ${m.dose_unit || ''}` : m.dose}</td>}
+                <td><small>{m.schedule_times || m.schedule || '—'}</small></td>
+                <td><small>{m.start_date?.slice(0,10)} → {m.end_date?.slice(0,10) || '—'}</small></td>
+                {canSeeDetails && <td><small>{m.prescription_ref || '—'}</small></td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {/* DOSIS DEL DÍA */}
+      <div className="toolbar" style={{ marginTop: '1.5rem' }}>
+        <label>Dosis del día:</label>
+        <input type="date" value={date} onChange={e => setDate(e.target.value)} />
+      </div>
+
+      {doses.length === 0 ? (
+        <p style={{ color: '#888' }}>No hay dosis programadas para esta fecha. (Revisa que el medicamento esté activo y la fecha coincida con el periodo).</p>
+      ) : (
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>Hora</th>
+              {canSeeDetails && <th>Medicamento</th>}
+              {canSeeDetails && <th>Dosis</th>}
+              <th>Estado</th>
               {canRegister && <th>Acciones</th>}
             </tr>
           </thead>
@@ -167,74 +203,31 @@ export default function MedicationFollowup({ childId, userRole }) {
             {doses.map(d => (
               <tr key={d.id}>
                 <td>{d.scheduled_time}</td>
-                <td>{d.medication_name}</td>
+                {canSeeDetails && <td>{d.medication_name}</td>}
+                {canSeeDetails && <td>{d.dose_quantity ? `${d.dose_quantity} ${d.dose_unit || ''}` : d.dose}</td>}
                 <td>
-                  {d.dose_quantity
-                    ? `${d.dose_quantity} ${d.dose_unit || ''}`
-                    : d.dose}
+                  <span className={`badge badge-${d.status === 'administrada' ? 'aprobada' : d.status === 'omitida' ? 'rechazada' : 'pendiente'}`}>
+                    {d.status}
+                  </span>
                 </td>
-                <td>
-                  <span className={`badge badge-${
-                    d.status === 'administrada' ? 'aprobada'
-                    : d.status === 'omitida' ? 'rechazada'
-                    : d.status === 'rechazada' ? 'rechazada'
-                    : 'pendiente'
-                  }`}>{d.status}</span>
-                </td>
-                <td><small>{d.administered_at ? new Date(d.administered_at).toLocaleString('es-MX') : '—'}</small></td>
                 {canRegister && (
                   <td>
-                    {/* Botones mejorados */}
-                    <div className="actions" style={{ flexWrap: 'wrap', gap: '.25rem' }}>
-                      <button className="btn-ok" style={{ padding: '.25rem .5rem', fontSize: '.75rem' }} 
-                              disabled={busy === d.id || d.status === 'administrada'}
-                              onClick={() => setDoseStatus(d.id, 'administrada')}>
-                        Sí
-                      </button>
-                      <button style={{ padding: '.25rem .5rem', fontSize: '.75rem' }}
-                              disabled={busy === d.id || d.status === 'omitida'}
-                              onClick={() => setDoseStatus(d.id, 'omitida')}>
-                        Omitida
-                      </button>
-                      <button className="btn-danger" style={{ padding: '.25rem .5rem', fontSize: '.75rem' }}
-                              disabled={busy === d.id || d.status === 'rechazada'}
-                              onClick={() => setDoseStatus(d.id, 'rechazada')}>
-                        Rechazada
-                      </button>
-                      <button style={{ padding: '.25rem .5rem', fontSize: '.75rem', background: '#6b7280', color: 'white', border: 'none', borderRadius: '4px' }}
-                              disabled={busy === d.id}
-                              onClick={() => setExpandedDose(expandedDose === d.id ? null : d.id)}>
-                        + Evento
-                      </button>
+                    <div className="actions" style={{ flexWrap: 'wrap' }}>
+                      <button className="btn-ok" disabled={busy === d.id || d.status === 'administrada'} onClick={() => setDoseStatus(d.id, 'administrada')}>Sí</button>
+                      <button disabled={busy === d.id || d.status === 'omitida'} onClick={() => setDoseStatus(d.id, 'omitida')}>No</button>
+                      <button className="btn-danger" disabled={busy === d.id} onClick={() => setExpandedDose(expandedDose === d.id ? null : d.id)}>+ Evento</button>
                     </div>
+                    
                     {expandedDose === d.id && (
-                      <div style={{ border: '1px solid #eee', borderRadius: 8, padding: '.5rem', marginTop: '.35rem', background: '#fafafa' }}>
-                        <select value={eventForm.event_type}
-                                onChange={e => setEventForm(f => ({ ...f, event_type: e.target.value }))}>
-                          {EVENT_TYPES.map(o => (
-                            <option key={o.value} value={o.value}>{o.label}</option>
-                          ))}
+                      <div style={{ marginTop: '.5rem', padding: '.5rem', border: '1px solid #ddd', borderRadius: 6 }}>
+                        <select value={eventForm.event_type} onChange={e => setEventForm(f => ({ ...f, event_type: e.target.value }))}>
+                          {EVENT_TYPES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                         </select>
-                        <select value={eventForm.severity}
-                                onChange={e => setEventForm(f => ({ ...f, severity: e.target.value }))}
-                                style={{ marginLeft: 4 }}>
-                          {SEVERITIES.map(o => (
-                            <option key={o.value} value={o.value}>{o.label}</option>
-                          ))}
+                        <select value={eventForm.severity} onChange={e => setEventForm(f => ({ ...f, severity: e.target.value }))} style={{ marginLeft: 4 }}>
+                          {SEVERITIES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                         </select>
-                        <textarea placeholder="Descripción" rows={2} value={eventForm.description}
-                                  onChange={e => setEventForm(f => ({ ...f, description: e.target.value }))}
-                                  style={{ width: '100%', marginTop: 4 }} />
-                        <label style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginTop: '.25rem', fontSize: '.85rem' }}>
-                          <input type="checkbox" checked={eventForm.reported_to_nursing}
-                                 onChange={e => setEventForm(f => ({ ...f, reported_to_nursing: e.target.checked }))} />
-                          Reportar a enfermería
-                        </label>
-                        <button className="btn-danger" style={{ marginTop: '.25rem', padding: '.25rem .5rem', fontSize: '.75rem' }}
-                                disabled={busy === d.id}
-                                onClick={() => addEvent(d.id)}>
-                          Guardar evento
-                        </button>
+                        <textarea placeholder="Descripción" rows={2} value={eventForm.description} onChange={e => setEventForm(f => ({ ...f, description: e.target.value }))} style={{ width: '100%', marginTop: 4 }} />
+                        <button className="btn-danger" style={{ marginTop: 4 }} onClick={() => addEvent(d.id)}>Guardar Evento</button>
                       </div>
                     )}
                   </td>
@@ -244,145 +237,7 @@ export default function MedicationFollowup({ childId, userRole }) {
           </tbody>
         </table>
       )}
-
-      {events.length > 0 && (
-        <>
-          <h4 style={{ marginTop: '.75rem' }}>Eventos adversos registrados</h4>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Fecha</th><th>Medicamento</th><th>Evento</th>
-                <th>Severidad</th><th>Reportado a enfermería</th><th>Descripción</th>
-              </tr>
-            </thead>
-            <tbody>
-              {events.map(e => (
-                <tr key={e.id}>
-                  <td>{e.created_at ? new Date(e.created_at).toLocaleString('es-MX') : '—'}</td>
-                  <td>{e.medication_name}</td>
-                  <td>{e.event_type}</td>
-                  <td>
-                    <span className={`badge badge-${
-                      e.severity === 'grave' ? 'rechazada'
-                      : e.severity === 'moderada' ? 'pendiente'
-                      : 'aprobada'
-                    }`}>{e.severity}</span>
-                  </td>
-                  <td>
-                    {e.reported_to_nursing
-                      ? <span className="badge badge-aprobada">Sí</span>
-                      : <span className="badge">No</span>}
-                  </td>
-                  <td><small>{e.description || '—'}</small></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
     </div>
   );
 }
-
-function EditMedicationForm({ childId, medication, onSaved, onCancel }) {
-  const [form, setForm] = useState({
-    name: medication.name || '',
-    dose: medication.dose || '',
-    dose_quantity: medication.dose_quantity || '',
-    dose_unit: medication.dose_unit || 'ml',
-    administration_route: medication.administration_route || 'oral',
-    schedule_times: medication.schedule_times || '',
-    times_per_day: medication.times_per_day || '',
-    start_date: medication.start_date?.slice(0,10) || '',
-    end_date: medication.end_date?.slice(0,10) || '',
-    prescribed_by: medication.prescribed_by || '',
-    notes: medication.notes || '',
-  });
-  const [msg, setMsg] = useState({ type: '', text: '' });
-  const [busy, setBusy] = useState(false);
-
-  const setField = (k, v) => setForm(f => ({ ...f, [k]: v }));
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setBusy(true);
-    setMsg({ type: '', text: '' });
-    try {
-      await api.medications.update(childId, medication.id, {
-        ...form,
-        dose_quantity: form.dose_quantity ? Number(form.dose_quantity) : null,
-        times_per_day: form.times_per_day ? Number(form.times_per_day) : null,
-        end_date: form.end_date || null,
-      });
-      onSaved();
-    } catch (e) {
-      setMsg({ type: 'error', text: e.message });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form onSubmit={submit}
-          style={{ marginTop: '.75rem', padding: '.75rem', border: '1px solid #fbbf24',
-                   borderRadius: 8, background: '#fffbeb' }}>
-      <h4>Editar medicamento</h4>
-      {msg.text && <p className={msg.type}>{msg.text}</p>}
-
-      <input placeholder="Nombre *" value={form.name}
-             onChange={e => setField('name', e.target.value)} required />
-
-      <div style={{ display: 'flex', gap: '.5rem' }}>
-        <input placeholder="Dosis texto (ej. 5 ml) *" value={form.dose}
-               onChange={e => setField('dose', e.target.value)} required style={{ flex: 2 }} />
-        <input type="number" step="0.01" placeholder="Cantidad" value={form.dose_quantity}
-               onChange={e => setField('dose_quantity', e.target.value)} style={{ flex: 1 }} />
-        <select value={form.dose_unit}
-                onChange={e => setField('dose_unit', e.target.value)} style={{ flex: 1 }}>
-          <option value="ml">ml</option>
-          <option value="mg">mg</option>
-          <option value="gota">gota</option>
-          <option value="g">g</option>
-        </select>
-      </div>
-
-      <select value={form.administration_route}
-              onChange={e => setField('administration_route', e.target.value)}>
-        <option value="oral">Oral</option>
-        <option value="topica">Tópica</option>
-        <option value="inhalada">Inhalada</option>
-        <option value="otra">Otra</option>
-      </select>
-
-      <input placeholder="Horarios (ej. 08:00,14:00,20:00) *" value={form.schedule_times}
-             onChange={e => setField('schedule_times', e.target.value)} required />
-      <input type="number" placeholder="Veces al día" value={form.times_per_day}
-             onChange={e => setField('times_per_day', e.target.value)} />
-
-      <div style={{ display: 'flex', gap: '.5rem' }}>
-        <div style={{ flex: 1 }}>
-          <label>Inicio *</label>
-          <input type="date" value={form.start_date}
-                 onChange={e => setField('start_date', e.target.value)} required />
-        </div>
-        <div style={{ flex: 1 }}>
-          <label>Fin</label>
-          <input type="date" value={form.end_date}
-                 onChange={e => setField('end_date', e.target.value)} />
-        </div>
-      </div>
-
-      <input placeholder="Médico que prescribe" value={form.prescribed_by}
-             onChange={e => setField('prescribed_by', e.target.value)} />
-      <textarea placeholder="Notas" rows={2} value={form.notes}
-                onChange={e => setField('notes', e.target.value)} />
-
-      <div className="actions">
-        <button type="submit" className="btn-ok" disabled={busy}>
-          {busy ? 'Guardando...' : 'Guardar cambios'}
-        </button>
-        <button type="button" onClick={onCancel}>Cancelar</button>
-      </div>
-    </form>
-  );
-}
+//TODO: Que el administrador sea el que ponga las actividades por nivel, el cuidador sólo marca de hechas/no hechas

@@ -49,41 +49,36 @@ export const CheckoutModel = {
       // 3) Marcar salida
       await conn.query(
         `UPDATE checkins
-         SET checked_out_at = NOW(), checked_out_by = ?, picked_up_by = ?, notes = COALESCE(notes, ?)
+         SET checked_out_at = NOW(), checked_out_by = ?, picked_up_by = ?,
+             pickup_method = ?, pickup_token = ?, pickup_authorized = ?,
+             pickup_authorized_person_id = ?, notes = COALESCE(notes, ?)
          WHERE id = ?`,
-        [checkedOutByUserId, pickedUpBy, notes || null, inside.id]
+        [checkedOutByUserId, pickedUpBy, pickupMethod || 'manual',
+         pickupToken || null, pickupAuthorized ? 1 : 0,
+         pickupAuthorizedPersonId || null, notes || null, inside.id]
       );
-      const checkinDate = new Date(inside.checked_in_at);
-
-      const date = checkinDate.toISOString().slice(0, 10);
+      const fechaMexico = new Intl.DateTimeFormat('en-CA', { 
+        timeZone: 'America/Mexico_City' 
+      }).format(new Date());
       
-      // Usamos ON DUPLICATE KEY UPDATE para evitar el error si se hace doble clic
       const [r] = await conn.query(
         `INSERT INTO daily_summary_pdfs
           (child_id, checkin_id, summary_date, status, requested_by)
         VALUES (?, ?, ?, 'pendiente', ?)
-        ON DUPLICATE KEY UPDATE 
-          status = 'pendiente', 
-          requested_by = VALUES(requested_by)`,
-        [childId, inside.id, date, checkedOutByUserId]
+        ON DUPLICATE KEY UPDATE status = 'pendiente'`,
+        [childId, inside.id, fechaMexico, checkedOutByUserId]
       );
 
       let pdfId = r.insertId;
       if (pdfId === 0) {
-        // Si fue un UPDATE en lugar de INSERT, buscamos el ID existente
         const [[existing]] = await conn.query(
-          'SELECT id FROM daily_summary_pdfs WHERE checkin_id = ?',
-          [inside.id]
+          'SELECT id FROM daily_summary_pdfs WHERE checkin_id = ?', [inside.id]
         );
         pdfId = existing.id;
       }
+      
       await conn.commit();
-      return {
-        checkinId: inside.id,
-        childId,
-        date,
-        pdfId: pdfId,
-      };
+      return { checkinId: inside.id, childId, date: fechaMexico, pdfId };
     } catch (e) {
       await conn.rollback();
       throw e;
@@ -122,7 +117,7 @@ export const CheckoutModel = {
     return rows[0] || null;
   },
   
-  async listPdfs({ from, to, childId }) {
+    async listPdfs({ from, to, childId }) {
     const where = ["d.status = 'generado'"]; 
     const params = [];
     
@@ -135,10 +130,10 @@ export const CheckoutModel = {
       FROM daily_summary_pdfs d
       JOIN children ch ON ch.id = d.child_id
       WHERE ${where.join(' AND ')}
+      GROUP BY d.child_id, d.summary_date  -- <-- ESTO EVITA DUPLICADOS DEL MISMO DÍA
       ORDER BY d.generated_at DESC
     `;
     const [rows] = await pool.query(sql, params);
-    
     return rows;
   },
 };

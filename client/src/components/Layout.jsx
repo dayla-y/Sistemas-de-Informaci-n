@@ -78,10 +78,11 @@ export default function Layout() {
 
               {user.role === 'enfermeria' && (
                 <>
-                   <div className="menu-section">Enfermería</div>
-                    <MenuLink to="/app/quick-attendance" label="Control de Medicamentos" active={isActive('/quick-attendance')} />
-                    <MenuLink to="/app/nursing" label="Bandeja de Enfermería" active={isActive('/nursing')} />
-                  </>
+                  <div className="menu-section">Enfermería</div>
+                  <MenuLink to="/app/quick-attendance" label="Control de Medicamentos" active={isActive('/quick-attendance')} />
+                  <MenuLink to="/app/children" label="Directorio de Niños" active={isActive('/children')} /> 
+                  <MenuLink to="/app/nursing" label="Bandeja de Enfermería" active={isActive('/nursing')} />
+                </>
               )}
 
               {user.role === 'cuidador' && (
