@@ -102,6 +102,9 @@ export default function AdminPreinscriptions() {
       {!loading && items.length > 0 && (
         <table className="admin-table">
           <thead>
+            <option value="esperando_nacimiento">
+              Bebés en gestación
+            </option>
             <tr>
               <th>Niño</th>
               <th>Nacimiento</th>

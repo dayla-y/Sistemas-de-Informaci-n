@@ -145,6 +145,14 @@ ALTER TABLE preinscriptions
   ADD COLUMN curp VARCHAR(18) UNIQUE NULL AFTER last_name,
   ADD COLUMN birth_certificate_ref VARCHAR(100) NULL AFTER curp; 
 
+ALTER TABLE preinscriptions
+MODIFY COLUMN status ENUM(
+  'pendiente',
+  'aprobada',
+  'rechazada',
+  'esperando_nacimiento'
+) NOT NULL DEFAULT 'pendiente';
+
 -- En la tabla de preinscripciones
 ALTER TABLE preinscriptions
   ADD COLUMN curp VARCHAR(18) UNIQUE NULL AFTER last_name;

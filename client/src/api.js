@@ -34,6 +34,11 @@ export const api = {
     list:    (status) => request(`/api/preinscriptions${status ? `?status=${status}` : ''}`),
     approve: (id)     => request(`/api/preinscriptions/${id}/approve`, { method: 'PUT' }),
     reject:  (id,reason) => request(`/api/preinscriptions/${id}/reject`, { method: 'PUT', body: JSON.stringify({ reason }) }),
+    completeBirth: (id, body) =>
+    request(`/api/preinscriptions/${id}/complete-birth`, {
+      method: 'PUT',
+      body: JSON.stringify(body)
+    }),
   },
   users: {
     list:      ()       => request('/api/users'),
